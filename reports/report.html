@@ -1,0 +1,284 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'>
+    <style>
+      @page { size: A4; margin: 13mm 14mm; }
+      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; line-height: 1.42; font-size: 9.5pt; margin: 0; }
+      h1 { font-size: 16pt; margin: 2px 0 6px 0; color: #0f172a; }
+      h2 { font-size: 13pt; margin: 18px 0 8px 0; padding-bottom: 4px; border-bottom: 2px solid #0f766e; color: #0f172a; }
+      h3 { font-size: 10.5pt; margin: 10px 0 5px 0; color: #0f766e; }
+      p { margin: 4px 0 7px 0; }
+      code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-size: 8.5pt; }
+      pre { background: #f8fafc; border: 1px solid #e2e8f0; padding: 4px 6px; border-radius: 4px; font-size: 6.9pt; line-height: 1.28; white-space: pre-wrap; margin: 2px 0; }
+      tr { page-break-inside: avoid; break-inside: avoid; }
+      .memo-page { page-break-after: always; }
+      .memo-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 9px; }
+      .eyebrow { font-size: 8pt; font-weight: 700; letter-spacing: 0.06em; color: #0f766e; }
+      .memo-meta { text-align: right; font-size: 8.2pt; color: #334155; min-width: 205px; }
+      .decision-banner { background: #f0fdfa; border-left: 4px solid #0f766e; padding: 8px 10px; border-radius: 4px; margin-bottom: 9px; font-size: 9.2pt; }
+      .evidence-grid { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 9px; }
+      .ev-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 6px 9px; }
+      .ev-title { font-weight: 700; color: #0f172a; margin-bottom: 2px; font-size: 9.3pt; }
+      table { width: 100%; border-collapse: collapse; margin: 7px 0 10px 0; font-size: 8.4pt; }
+      th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; }
+      th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
+      .compact-tbl { font-size: 8.2pt; }
+      .pos { color: #0f766e; font-weight: 700; }
+      .neg { color: #dc2626; font-weight: 700; }
+      .tight-list { margin: 4px 0 0 16px; padding: 0; }
+      .tight-list li { margin-bottom: 4px; font-size: 8.8pt; }
+      img.fig { width: 100%; border: 1px solid #e2e8f0; border-radius: 5px; margin: 6px 0 10px 0; }
+      .section-break { page-break-before: always; }
+    </style>
+    </head><body>
+<div class="memo-page">
+  <div class="memo-header">
+    <div>
+      <div class="eyebrow">EXECUTIVE DECISION MEMO · ZIPPTO NIGHT OWL (00:00–04:00 IST)</div>
+      <h1>Keep Bengaluru &amp; Mumbai Paid-Only; Pause Gurugram &amp; Hyderabad</h1>
+    </div>
+    <div class="memo-meta">
+      <b>To:</b> Chief Financial Officer &amp; VP Growth<br>
+      <b>From:</b> Data Analytics<br>
+      <b>Date:</b> 22 Dec 2026 (8-Week Post-Launch Audit)
+    </div>
+  </div>
+
+  <div class="decision-banner">
+    <b>Decision:</b> <b>End the ₹0 night free-delivery waiver immediately</b> across all cities, <b>keep Night Owl running in Bengaluru and Mumbai at the standard ₹25 delivery fee</b>, and <b>suspend night hours in Gurugram and Hyderabad</b> (or test consolidating 4 stores → 1–2 hub stores per city). Executed now, this flips Night Owl from a <b>-₹6.32L 8-week loss</b> to an estimated <b>+₹0.71L 8-week profit (+₹45.7L annualized swing)</b>.
+  </div>
+
+  <h3>Three Pieces of Quantitative Evidence</h3>
+  <div class="evidence-grid">
+    <div class="ev-card">
+      <div class="ev-title">1 · Variable margins are healthy (+₹48.71/order); volume density &amp; ₹0 delivery cause 100% of losses</div>
+      <p>Across 29,343 cleaned night orders, net revenue (₹113.71) easily covers rider pay (₹58.00) and packaging (₹7.00), yielding <b>+₹48.71 variable contribution margin per order</b>. Losses (-₹21.52/order; -₹6.32L total) come from the ₹2,300/store-night fixed cost (₹20.61L across 896 store-nights). At the ₹25 delivery fee (<b>Control</b>, ₹61.99 var CM/order), store break-even is <b>37.1 orders/store-night</b>: <b>Bengaluru (45.0)</b> and <b>Mumbai (40.1)</b> are already profitable (<b>+₹7.03</b> and <b>+₹2.80</b> full CM/user), while <b>Gurugram (23.4)</b> and <b>Hyderabad (22.6)</b> sit at half break-even and generate <b>84% of total night losses (-₹5.29L)</b>.</p>
+    </div>
+    <div class="ev-card">
+      <div class="ev-title">2 · Free delivery burns ₹5.19L (82% of losses) for a novelty bump that hits zero by Week 8</div>
+      <p>In the 42,000-user RCT, <code>free_delivery</code> lifted night orders by <b>+14.85%</b> (0.7467 vs 0.6501/user, p=1.66e-10) but destroyed <b>-30.96%</b> of variable CM/user (₹27.82 vs ₹40.30, p=5.5e-48) and <b>-₹19.17/user</b> in full CM. Crucially, the lift was pure novelty: <b>+36.6%</b> in Post-Week 1 decayed at <b>-4.26%/week</b> (R²=0.81, p=0.002) to <b>-0.03% in Week 8 (p=0.994)</b>. Even without the waiver, 85.7% of night users repeat (83.3% in Control).</p>
+    </div>
+    <div class="ev-card">
+      <div class="ev-title">3 · Growth's "daytime habit halo" is refuted by both the RCT and Difference-in-Differences</div>
+      <p>Free night delivery produced no statistically significant daytime lift (<b>+0.95%</b> day orders/user, p=0.275; CUPED p=0.116) and reduced total post-launch CM by <b>-₹14.16/user (-4.34%, p=8.4e-6)</b>. Controlling for pre-launch baseline (Weeks 1–8), night adopters showed <b>zero incremental daytime growth</b> vs non-adopters (DiD = <b>-0.053</b> orders/user, p=0.089).</p>
+    </div>
+  </div>
+
+  <table class="compact-tbl">
+    <thead>
+      <tr>
+        <th>City (4 Night Stores Each)</th>
+        <th>Night Orders (8w)</th>
+        <th>Orders / Store-Night</th>
+        <th>Full CM / Order (All)</th>
+        <th>Control Full CM / User (₹25 Fee)</th>
+        <th>Free Deliv Full CM / User (₹0 Fee)</th>
+        <th>Recommended Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><b>Bengaluru</b></td><td>10,070</td><td>45.0</td><td>-₹1.77</td><td class="pos">+₹7.03</td><td class="neg">-₹9.36</td><td><b>Keep Open · Charge ₹25 Fee</b></td></tr>
+      <tr><td><b>Mumbai</b></td><td>8,973</td><td>40.1</td><td>-₹9.41</td><td class="pos">+₹2.80</td><td class="neg">-₹15.96</td><td><b>Keep Open · Charge ₹25 Fee</b></td></tr>
+      <tr><td><b>Gurugram</b></td><td>5,239</td><td>23.4</td><td class="neg">-₹50.65</td><td class="neg">-₹23.32</td><td class="neg">-₹47.41</td><td><b>Pause Night / Test 1–2 Hub Stores</b></td></tr>
+      <tr><td><b>Hyderabad</b></td><td>5,061</td><td>22.6</td><td class="neg">-₹52.14</td><td class="neg">-₹24.66</td><td class="neg">-₹46.12</td><td><b>Pause Night / Test 1–2 Hub Stores</b></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Key Risks &amp; Guardrails</h3>
+  <ul class="tight-list">
+    <li><b>Churn / Competitor Defection on Fee Re-introduction:</b> Removing ₹0 delivery for the 50% treatment arm may cause short-term drop-off (~13% based on Control baseline). <i>Mitigation:</i> Offer a <b>₹599+ basket threshold</b> for free night delivery instead of blanket waivers, and sunset <code>NIGHT15</code> (₹59.82 avg discount, eroding ₹13.16 margin/order).</li>
+    <li><b>Refund Drag &amp; Rider Supply Interference (SUTVA):</b> Night refund rate is 50% higher than day (2.72% vs 1.81% GMV), pushing true night CM ~₹2.84–₹12.92/order lower; also, treatment/control share riders in the same dark stores, which may slightly overstate or understate Control volume when scaled 100%. <i>Mitigation:</i> Audit night cold-chain/picking QA and track Bengaluru/Mumbai Control cohort margin weekly for 4 weeks.</li>
+    <li><b>Brand Exit Risk in Gurugram &amp; Hyderabad:</b> Demand is forecast flat at ~22–23 orders/store-night over Weeks 17–20. If local presence is strategically required, consolidate to <b>1–2 central hub stores</b> per city (doubling density to ~45/store-night) only if 15-min SLA (currently 80.3%) holds above 75%.</li>
+  </ul>
+</div>
+
+    <h2>M1 · Data Quality Audit &amp; Cleaning Reconciliation</h2>
+    <p>Raw <code>orders.csv</code> contains <b>340,249</b> rows across 16 weeks (3 Aug – 22 Nov 2026). Every issue was audited and verified against dimension tables (<code>customers.csv</code>, <code>stores.csv</code>, <code>riders.csv</code>) with zero orphan foreign keys remaining:</p>
+    <table>
+      <thead><tr><th>Step / Issue</th><th>Rows Affected</th><th>Detection &amp; Verification</th><th>Fix Applied</th></tr></thead>
+      <tbody>
+        <tr><td>Raw baseline</td><td>340,249</td><td>16 weeks total (8 pre-launch, 8 post-launch)</td><td>Preserved untouched in <code>orders.csv</code></td></tr>
+        <tr><td>1. Test / QA orders</td><td>917</td><td><code>is_test='True'</code>, <code>customer_id='C_TEST_QA'</code>, <code>gmv=1.0</code> (17 overlapped duplicates)</td><td>Removed all 917 test rows → 339,332 rows</td></tr>
+        <tr><td>2. Mixed UTC vs IST</td><td>102,224</td><td>100% of <code>source_system='legacy_pos'</code> timestamps end in <code>Z</code>; caused 3,438 phantom pre-launch night orders</td><td>Converted UTC → IST (+05:30); pre-launch night orders drop to exactly 0</td></tr>
+        <tr><td>3. City typos &amp; whitespace</td><td>102,359</td><td>9 non-canonical forms (<code>Bombay</code>, <code>BLR</code>, <code>Hyd</code>, <code>bengaluru </code>, etc.)</td><td>Trimmed + mapped to 4 canonical cities (0 mismatches vs stores/customers)</td></tr>
+        <tr><td>4. Duplicate <code>order_id</code>s</td><td>3,702 total (3,685 non-test)</td><td>1,133 exact row duplicates + 2,569 differing only in city typo / UTC-vs-IST representation</td><td>Normalized city &amp; IST first; verified 0 field discrepancies; kept 1 row per <code>order_id</code> → 335,647 rows</td></tr>
+        <tr><td>5. Refunds as negative rows</td><td>10,005 unique (10,128 raw)</td><td><code>status='REFUNDED'</code>, IDs end in <code>-R</code>; 1,357 night refunds had daytime timestamps (+6h)</td><td>Stripped <code>-R</code>, aggregated by parent <code>order_id</code>, joined onto DELIVERED orders (66 full, 9,939 partial)</td></tr>
+        <tr><td>6. Cancelled orders</td><td>8,661</td><td><code>status='CANCELLED'</code>, <code>delivered_minutes</code> NULL</td><td>Excluded per delivered-orders definition → <b>316,981</b> final orders</td></tr>
+      </tbody>
+    </table>
+    
+    <h2>M2 · Unit Economics Build-Up (Post-Launch)</h2>
+    <p>Per <code>cost_sheet.json</code>, <code>Net Revenue = 22% × (GMV - Discount) + Delivery Fee</code>, minus rider pay (₹58 night / ₹42 late-eve / ₹34 day), packaging (₹7), and night store fixed cost (₹2,300 × 16 stores × 56 nights = ₹20,60,800 across 896 store-nights; 0 zero-order store-nights observed). Sensitivity check: including 22% refund margin drag shifts Night Full CM from <b>-₹21.52</b> to <b>-₹24.36/order</b> (or <b>-₹34.44/order</b> if 100% of refund is absorbed).</p>
+    <img class="fig" src="figures/fig1_unit_economics.png" />
+    <table>
+      <thead><tr><th>Hour Band</th><th>Orders</th><th>AOV</th><th>Net Rev</th><th>Rider</th><th>Var CM/Ord</th><th>Store Cost/Ord</th><th>Full CM/Ord</th><th>Total CM (8w)</th></tr></thead>
+      <tbody><tr><td>00-04 Night (₹58)</td><td>29,343</td><td>₹475.08</td><td>₹113.71</td><td>₹58.00</td><td>₹48.71</td><td>₹70.23</td><td><b>₹-21.52</b></td><td>₹-631,513</td></tr><tr><td>06-12 Morning (₹34)</td><td>30,545</td><td>₹573.51</td><td>₹138.61</td><td>₹34.00</td><td>₹97.61</td><td>₹0.00</td><td><b>₹97.61</b></td><td>₹2,981,613</td></tr><tr><td>12-17 Afternoon (₹34)</td><td>39,435</td><td>₹579.37</td><td>₹139.88</td><td>₹34.00</td><td>₹98.88</td><td>₹0.00</td><td><b>₹98.88</b></td><td>₹3,899,385</td></tr><tr><td>17-22 Evening (₹34)</td><td>59,747</td><td>₹573.48</td><td>₹138.58</td><td>₹34.00</td><td>₹97.58</td><td>₹0.00</td><td><b>₹97.58</b></td><td>₹5,829,943</td></tr><tr><td>22-00 Late Eve (₹42)</td><td>14,656</td><td>₹575.48</td><td>₹139.02</td><td>₹42.00</td><td>₹90.02</td><td>₹0.00</td><td><b>₹90.02</b></td><td>₹1,319,373</td></tr></tbody>
+    </table>
+    
+    <div class="section-break"></div>
+    <h2>M3 · The 12 Business Questions (Answer Table &amp; SQL)</h2>
+    <table>
+      <thead><tr><th style="width:34px">#</th><th style="width:190px">Question</th><th style="width:205px">Verified Answer</th><th>SQL Query (SQLite)</th></tr></thead>
+      <tbody><tr><td><b>Q1</b></td><td>Delivered orders after cleaning (16 weeks)</td><td><b>316,981</b></td><td><pre>SELECT COUNT(*) AS delivered_orders_16w
+FROM orders_delivered;</pre></td></tr><tr><td><b>Q2</b></td><td>Net GMV by city since launch (ranked)</td><td><b>1. Bengaluru ₹3,21,23,771.74 · 2. Mumbai ₹2,91,64,027.49 · 3. Gurugram ₹1,70,17,372.66 · 4. Hyderabad ₹1,68,15,852.52</b></td><td><pre>SELECT
+    city,
+    ROUND(SUM(gmv), 2) AS gross_gmv,
+    ROUND(SUM(refund_amount), 2) AS refunded_gmv,
+    ROUND(SUM(gmv - refund_amount), 2) AS net_gmv,
+    RANK() OVER (ORDER BY SUM(gmv - refund_amount) DESC) AS city_rank
+FROM orders_delivered
+WHERE since_launch = 1
+GROUP BY city
+ORDER BY net_gmv DESC;</pre></td></tr><tr><td><b>Q3</b></td><td>Share of orders since launch that are night (%)</td><td><b>16.89% (29,343 / 173,726)</b></td><td><pre>SELECT
+    SUM(CASE WHEN is_night = 1 THEN 1 ELSE 0 END) AS night_orders,
+    COUNT(*) AS total_post_launch_orders,
+    ROUND(100.0 * SUM(CASE WHEN is_night = 1 THEN 1 ELSE 0 END) / COUNT(*), 2) AS night_order_share_pct
+FROM orders_delivered
+WHERE since_launch = 1;</pre></td></tr><tr><td><b>Q4</b></td><td>Average Order Value (GMV) since launch</td><td><b>Night: ₹475.08 · Day: ₹575.30</b></td><td><pre>SELECT
+    day_night,
+    COUNT(*) AS orders,
+    ROUND(AVG(gmv), 2) AS avg_order_value_gmv
+FROM orders_delivered
+WHERE since_launch = 1
+GROUP BY day_night
+ORDER BY day_night DESC;</pre></td></tr><tr><td><b>Q5</b></td><td>On-time % (delivered ≤ promised minutes)</td><td><b>Night: 80.31% · Day: 66.58%</b></td><td><pre>SELECT
+    day_night,
+    COUNT(*) AS orders,
+    SUM(on_time) AS on_time_orders,
+    ROUND(100.0 * AVG(on_time), 2) AS on_time_pct
+FROM orders_delivered
+WHERE since_launch = 1
+GROUP BY day_night
+ORDER BY day_night DESC;</pre></td></tr><tr><td><b>Q6</b></td><td>Contribution margin per order since launch</td><td><b>Night: -₹21.52 · Day: +₹97.17</b></td><td><pre>WITH order_cm AS (
+    SELECT
+        day_night,
+        COUNT(*) AS orders,
+        SUM(net_revenue) AS total_net_revenue,
+        SUM(rider_cost_per_order) AS total_rider_cost,
+        SUM(packaging_cost) AS total_packaging_cost
+    FROM orders_delivered
+    WHERE since_launch = 1
+    GROUP BY day_night
+),
+store_night_cost AS (
+    SELECT SUM(night_store_cost) AS total_night_store_cost
+    FROM store_nights
+)
+SELECT
+    o.day_night,
+    o.orders,
+    ROUND(
+        (o.total_net_revenue - o.total_rider_cost - o.total_packaging_cost
+         - CASE WHEN o.day_night = &#x27;Night&#x27; THEN s.total_night_store_cost ELSE 0.0 END
+        ) / o.orders,
+        2
+    ) AS contribution_margin_per_order
+FROM order_cm o
+CROSS JOIN store_night_cost s
+ORDER BY o.day_night DESC;</pre></td></tr><tr><td><b>Q7</b></td><td>City with most negative night CM per order</td><td><b>Hyderabad (-₹52.14), followed by Gurugram (-₹50.65), Mumbai (-₹9.41), Bengaluru (-₹1.77)</b></td><td><pre>WITH city_night_orders AS (
+    SELECT
+        city,
+        COUNT(*) AS night_orders,
+        SUM(net_revenue - rider_cost_per_order - packaging_cost) AS var_cm
+    FROM orders_delivered
+    WHERE since_launch = 1 AND is_night = 1
+    GROUP BY city
+),
+city_store_cost AS (
+    SELECT
+        city,
+        SUM(night_store_cost) AS total_night_store_cost
+    FROM store_nights
+    GROUP BY city
+)
+SELECT
+    o.city,
+    o.night_orders,
+    ROUND((o.var_cm - s.total_night_store_cost) / o.night_orders, 2) AS cm_per_night_order
+FROM city_night_orders o
+JOIN city_store_cost s ON o.city = s.city
+ORDER BY cm_per_night_order ASC;</pre></td></tr><tr><td><b>Q8</b></td><td>Night repeat rate (2+ night orders since launch)</td><td><b>85.72% (7,687 / 8,968 night customers)</b></td><td><pre>WITH cust_night AS (
+    SELECT
+        customer_id,
+        COUNT(*) AS night_orders
+    FROM orders_delivered
+    WHERE since_launch = 1 AND is_night = 1
+    GROUP BY customer_id
+)
+SELECT
+    COUNT(*) AS night_customers,
+    SUM(CASE WHEN night_orders &gt;= 2 THEN 1 ELSE 0 END) AS repeat_night_customers,
+    ROUND(100.0 * SUM(CASE WHEN night_orders &gt;= 2 THEN 1 ELSE 0 END) / COUNT(*), 2) AS night_repeat_rate_pct
+FROM cust_night;</pre></td></tr><tr><td><b>Q9</b></td><td>Refund rate (refunded GMV as % of GMV)</td><td><b>Night: 2.72% · Day: 1.81%</b></td><td><pre>SELECT
+    day_night,
+    ROUND(SUM(gmv), 2) AS gross_gmv,
+    ROUND(SUM(refund_amount), 2) AS refunded_gmv,
+    ROUND(100.0 * SUM(refund_amount) / SUM(gmv), 2) AS refund_rate_pct
+FROM orders_delivered
+WHERE since_launch = 1
+GROUP BY day_night
+ORDER BY day_night DESC;</pre></td></tr><tr><td><b>Q10</b></td><td>Duplicate order rows removed</td><td><b>3,702 raw order_id duplicates (3,685 non-test + 17 in test orders; 1,133 exact + 2,569 differing raw cols)</b></td><td><pre>SELECT
+    COUNT(*) - COUNT(DISTINCT order_id) AS total_raw_duplicate_rows,
+    SUM(CASE WHEN is_test = &#x27;False&#x27; THEN 1 ELSE 0 END)
+        - COUNT(DISTINCT CASE WHEN is_test = &#x27;False&#x27; THEN order_id END) AS nontest_duplicate_rows_removed
+FROM orders_raw;</pre></td></tr><tr><td><b>Q11</b></td><td>Raw rows stamped in UTC</td><td><b>102,224 (legacy_pos, ending in 'Z')</b></td><td><pre>SELECT
+    COUNT(*) AS raw_utc_rows
+FROM orders_raw
+WHERE created_at LIKE &#x27;%Z&#x27; OR source_system = &#x27;legacy_pos&#x27;;</pre></td></tr><tr><td><b>Q12</b></td><td>Experiment: night orders/user &amp; % lift</td><td><b>Free Delivery: 0.7467 vs Control: 0.6501 (+14.85% lift, p = 1.66e-10)</b></td><td><pre>WITH user_night AS (
+    SELECT
+        e.customer_id,
+        e.experiment_group,
+        COALESCE(SUM(CASE WHEN o.since_launch = 1 AND o.is_night = 1 THEN 1 ELSE 0 END), 0) AS night_orders
+    FROM experiment_assignment e
+    LEFT JOIN orders_delivered o ON e.customer_id = o.customer_id
+    GROUP BY e.customer_id, e.experiment_group
+),
+grp AS (
+    SELECT
+        experiment_group,
+        COUNT(*) AS assigned_users,
+        SUM(night_orders) AS total_night_orders,
+        1.0 * SUM(night_orders) / COUNT(*) AS night_orders_per_user
+    FROM user_night
+    GROUP BY experiment_group
+)
+SELECT
+    experiment_group,
+    assigned_users,
+    total_night_orders,
+    ROUND(night_orders_per_user, 4) AS night_orders_per_user,
+    ROUND(
+        100.0 * (
+            MAX(CASE WHEN experiment_group = &#x27;free_delivery&#x27; THEN night_orders_per_user END) OVER ()
+            - MAX(CASE WHEN experiment_group = &#x27;control&#x27; THEN night_orders_per_user END) OVER ()
+        ) / MAX(CASE WHEN experiment_group = &#x27;control&#x27; THEN night_orders_per_user END) OVER (),
+        2
+    ) AS pct_lift_vs_control
+FROM grp
+ORDER BY experiment_group DESC;</pre></td></tr></tbody>
+    </table>
+    
+    <div class="section-break"></div>
+    <h2>M4 · Experiment Readout, Novelty &amp; Validity Checks</h2>
+    <p><b>Randomization Audit:</b> 21,098 Free Delivery (50.23%) vs 20,902 Control (49.77%); SRM chi-square p=<b>0.3389</b>; city balance p=<b>0.4925</b>. Pre-launch orders/user (3.408 vs 3.414, p=0.826) and GMV/user (p=0.534) are balanced; a minor imbalance in pre-launch active share (86.8% vs 85.8%, SMD=+0.031) was verified harmless via CUPED/OLS regression (adjusted night order diff = +0.0969 vs unadjusted +0.0966, p=1.47e-10). Conditional night AOV (₹475.54 vs ₹474.54, p=0.707) and on-time % (80.36% vs 80.26%, p=0.823) were unchanged.</p>
+    <img class="fig" src="figures/fig2_experiment_novelty.png" />
+    <table>
+      <thead><tr><th>ITT Metric (per Assigned User)</th><th>Control</th><th>Free Delivery</th><th>% Lift</th><th>95% CI (Diff)</th><th>p-value</th></tr></thead>
+      <tbody><tr><td>Night Conversion (%)</td><td>0.2118</td><td>0.2153</td><td>+1.67%</td><td>[-0.0043, +0.0114]</td><td>3.773e-01</td></tr><tr><td>2+ Night Orders Rate (%)</td><td>0.1763</td><td>0.1897</td><td>+7.59%</td><td>[+0.0060, +0.0208]</td><td>3.889e-04</td></tr><tr><td>Night Orders / User</td><td>0.6501</td><td>0.7467</td><td>+14.85%</td><td>[+0.0670, +0.1262]</td><td>1.661e-10</td></tr><tr><td>Night GMV / User (₹)</td><td>308.5141</td><td>355.0855</td><td>+15.10%</td><td>[+32.0307, +61.1121]</td><td>3.473e-10</td></tr><tr><td>Night Net Revenue / User (₹)</td><td>82.5568</td><td>76.3569</td><td>-7.51%</td><td>[-9.6693, -2.7305]</td><td>4.613e-04</td></tr><tr><td>Night Variable CM / User (₹)</td><td>40.2984</td><td>27.8211</td><td>-30.96%</td><td>[-14.1554, -10.7993]</td><td>5.503e-48</td></tr><tr><td>Night Full CM / User (₹)</td><td>-5.4058</td><td>-24.5768</td><td>n/a (neg base)</td><td>[-20.5000, -17.8422]</td><td>4.881e-174</td></tr><tr><td>Day Orders / User (Halo)</td><td>3.4213</td><td>3.4539</td><td>+0.95%</td><td>[-0.0260, +0.0912]</td><td>2.752e-01</td></tr><tr><td>Total Post-Launch CM / User (₹)</td><td>326.1314</td><td>311.9727</td><td>-4.34%</td><td>[-20.3885, -7.9289]</td><td>8.428e-06</td></tr></tbody>
+    </table>
+    <p><b>Could the experiment result be wrong? (Validity Threats):</b> (1) <i>Network / Rider-Supply Interference (SUTVA):</i> Control and Treatment share the same 240 riders; higher treatment demand in Weeks 1–2 could slightly congest shared riders, though on-time % was identical (~80.3%). (2) <i>Selection bias in conditional metrics:</i> Comparing AOV or repeat rate only among converters mixes treatment effect with compositional selection, so we rely on ITT per assigned user. (3) <i>Novelty &amp; horizon:</i> Running a simple 8-week average (+14.85%) without time decomposition hides the decay to 0% in Week 8.</p>
+    
+    <div class="section-break"></div>
+    <h2>Bonus Analyses · Daytime Halo &amp; 4-Week Night Forecast</h2>
+    <img class="fig" src="figures/fig3_bonus_halo_forecast.png" />
+    <p><b>Daytime Halo vs. Selection Bias:</b> Night adopters (n=8,968) ordered 3.454 day orders pre-launch vs 3.439 post-launch (Δ = -0.015), while non-night users (n=33,032) went 3.399 → 3.437 (Δ = +0.038); DiD = <b>-0.053</b> (p=0.089). Stratifying by pre-launch tier confirms zero positive difference within every tier (p &gt; 0.15).</p>
+    <p><b>4-Week Night Demand Forecast (Weeks 17–20):</b> 14-day holdout backtest selected <i>Recent 14d Level + Day-of-Week</i> (<b>2.84% MAPE</b>, MAE 13.98 orders/day) over Seasonal Naive (3.91% MAPE) and Linear Trend+DOW (4.61% MAPE), reflecting post-novelty stabilization at <b>3,552 orders/week (14,210 over 4 weeks)</b>: Bengaluru 4,794 (42.8/store-night), Mumbai 4,438 (39.6), Gurugram 2,562 (22.9), Hyderabad 2,416 (21.6).</p>
+
+    <h2>M7 · AI Judgment: Help, Verification &amp; Where AI Was Wrong</h2>
+    <table>
+      <thead><tr><th>Dimension</th><th>Specific Practice in This Project</th></tr></thead>
+      <tbody>
+        <tr><td><b>Where AI Helped</b></td><td>Rapidly scaffolded the raw audit profiler, SQLite query templates, vectorized CUPED/HC1 robust standard error code, Streamlit multi-tab layout, and high-DPI chart scripts—cutting boilerplate build time by &gt;70%.</td></tr>
+        <tr><td><b>How We Checked Every Output</b></td><td>(1) Cross-checked all 12 SQLite queries against independent pandas aggregations (asserting exact match); (2) Verified UTC→IST conversion via zero pre-launch night orders; (3) Reconciled 100% of refunds and ₹20.61L store-night fixed costs; (4) Added automated <code>AppTest</code> + query latency tests.</td></tr>
+        <tr><td><b>Real AI Mistakes Caught</b></td><td><b>1. SQLite Query Plan Hang:</b> Initial AI-generated NL-to-SQL joined <code>experiment_assignment</code> directly onto <code>orders_delivered</code> while indexing <code>(since_launch, is_night, city)</code>; SQLite chose the wrong index and hung for &gt;60s. Profiling caught it and refactoring to a CTE pre-aggregation cut latency to <b>0.45s</b>.<br><b>2. Refund &amp; Duplicate Trap:</b> Initial assumptions expected identical <code>order_id</code>s for refunds and exact-row deduplication. Deep profiling uncovered the <code>-R</code> refund suffix (plus 1,357 night refunds timestamped in daytime!) and 2,569 non-exact duplicates differing only in raw city spelling/UTC format—preventing major errors in Q1, Q9, and Q10.</td></tr>
+      </tbody>
+    </table>
+    </body></html>
