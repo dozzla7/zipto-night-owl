@@ -13,14 +13,12 @@ PROC_DIR = Path("data/processed")
 RAW_DIR = Path("1797833337810-zippto_night_owl_v1.1(1)")
 
 STARTER_QUESTIONS = [
+    "Which city had the highest refund rate at night?",
     "What is the contribution margin per night order by city?",
     "Compare control vs free_delivery night orders and margin per user",
-    "Show weekly night orders and margin since launch",
     "Which store has the highest and lowest night orders?",
     "What is the impact of NIGHT15 promo code on night margin?",
-    "Show order volume and margin by hour of day since launch",
-    "What is the repeat rate and on-time % by city at night?",
-    "How did the free delivery lift change week by week?",
+    "Show weekly night orders and margin since launch",
 ]
 
 
@@ -247,6 +245,21 @@ LEFT JOIN cust_agg c ON e.customer_id = c.customer_id
 GROUP BY e.experiment_group
 ORDER BY e.experiment_group DESC;""".strip()
         chart = ("experiment_group", "full_cm_per_user", "bar")
+
+    elif "refund" in ql:
+        sql = f"""
+SELECT
+    o.city,
+    COUNT(*) AS orders,
+    ROUND(SUM(o.gmv), 2) AS gross_gmv,
+    ROUND(SUM(o.refund_amount), 2) AS refunded_gmv,
+    ROUND(100.0 * SUM(o.refund_amount) / SUM(o.gmv), 2) AS refund_rate_pct,
+    ROUND(AVG(o.cm_full), 2) AS full_cm_per_order
+FROM orders_delivered o
+{where_sql}
+GROUP BY o.city
+ORDER BY refund_rate_pct DESC;""".strip()
+        chart = ("city", "refund_rate_pct", "bar")
 
     elif "repeat" in ql or "customer" in ql or "on-time" in ql or "ontime" in ql or "sla" in ql:
         sql = f"""

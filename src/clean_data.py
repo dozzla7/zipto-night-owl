@@ -140,17 +140,15 @@ def run_pipeline():
     delivered["week_num"] = ((delivered["created_at_ist"] - WEEK1_START).dt.days // 7) + 1
     delivered["on_time"] = delivered["delivered_minutes"] <= delivered["promised_minutes"]
 
-    # Hour bands for unit economics (aligned with cost_rider_by_hour.csv & night window)
+    # Hour bands aligned 1-to-1 with cost_rider_by_hour.csv tiers
     def hour_band(h: int) -> str:
         if 0 <= h <= 3:
             return "00-04 Night (₹58)"
-        if 6 <= h <= 11:
-            return "06-12 Morning (₹34)"
-        if 12 <= h <= 16:
-            return "12-17 Afternoon (₹34)"
-        if 17 <= h <= 21:
-            return "17-22 Evening (₹34)"
-        return "22-00 Late Eve (₹42)"
+        if 4 <= h <= 5:
+            return "04-06 Early AM (₹42)"
+        if 6 <= h <= 21:
+            return "06-22 Day (₹34)"
+        return "22-24 Late Eve (₹42)"
 
     delivered["hour_band"] = delivered["ist_hour"].map(hour_band)
 
