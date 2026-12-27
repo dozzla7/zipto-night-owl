@@ -48,18 +48,23 @@ def test_streamlit_app():
     at.toggle[0].set_value(True).run()
     assert not at.exception, f"Dark mode toggle raised exceptions: {at.exception}"
 
-    # Switch Waterfall slice radio[0] AND City Profitability view radio[1] in Dark Mode
-    at.radio[0].set_value("Day (04\u201324 IST)").run()
-    assert not at.exception, f"Day waterfall slice raised exceptions: {at.exception}"
-    at.radio[0].set_value("Filtered Slice").run()
-    assert not at.exception, f"Filtered waterfall slice raised exceptions: {at.exception}"
+    # Switch Performance chart radio[0], City/Store radio[1], and Unit Economics radio[2] in Dark Mode
+    at.radio[0].set_value("Margin waterfall (M2)").run()
+    assert not at.exception, f"Margin waterfall view raised exceptions: {at.exception}"
+    at.radio[0].set_value("City night vs day").run()
+    assert not at.exception, f"City night vs day view raised exceptions: {at.exception}"
+    at.radio[0].set_value("Daily net GMV").run()
+    assert not at.exception, f"Daily net GMV view raised exceptions: {at.exception}"
 
-    at.radio[1].set_value("Break-Even Meter").run()
-    assert not at.exception, f"Break-Even Meter view raised exceptions: {at.exception}"
-    at.radio[1].set_value("All Rider Tiers").run()
-    assert not at.exception, f"All Rider Tiers view raised exceptions: {at.exception}"
-    at.radio[1].set_value("Night vs Day").run()
-    assert not at.exception, f"Night vs Day view raised exceptions: {at.exception}"
+    at.radio[1].set_value("All 28 Stores").run()
+    assert not at.exception, f"All 28 Stores table view raised exceptions: {at.exception}"
+    at.radio[1].set_value("Cities (4)").run()
+    assert not at.exception, f"Cities (4) table view raised exceptions: {at.exception}"
+
+    at.radio[2].set_value("Break-even").run()
+    assert not at.exception, f"Break-even panel raised exceptions: {at.exception}"
+    at.radio[2].set_value("Margin steps").run()
+    assert not at.exception, f"Margin steps panel raised exceptions: {at.exception}"
 
     # Visit Sections 2, 3, 4 via nav_btn_1, nav_btn_2, nav_btn_3 in Dark Mode
     for b_idx in [1, 2, 3]:
@@ -69,7 +74,7 @@ def test_streamlit_app():
     # Click Ask-the-Data first starter button (button[4] after the 4 nav buttons) and assert it STAYS on Bonus & Ask Data!
     at.button[4].click().run()
     assert not at.exception, f"Ask-the-Data button click raised exceptions: {at.exception}"
-    assert at.session_state["active_tab"] == "Bonus & Ask Data", "Tab reset after chat click!"
+    assert at.session_state["active_tab"] == "Bonus & Ask", "Tab reset after chat click!"
 
     # Back to Light Mode & Overview filters
     at.toggle[0].set_value(False).run()
