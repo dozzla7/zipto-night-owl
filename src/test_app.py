@@ -9,6 +9,9 @@ def test_chat():
     conn = build_analytics_sqlite_conn()
     print(f"SQLite built in {time.time() - t0:.2f}s")
     queries = STARTER_QUESTIONS + [
+        "Why are night orders losing money?",
+        "Which city lost the most money at night?",
+        "Show Week 9 night orders and margin by city",
         "SELECT city, COUNT(*) AS n FROM orders_delivered WHERE since_launch = 1 GROUP BY city",
         "DELETE FROM orders_delivered",
     ]
@@ -18,9 +21,19 @@ def test_chat():
         assert "error" not in r, f"Query failed: {q} -> {r}"
         assert len(r["df"]) > 0, f"Empty result for: {q}"
         print(f"  Q{i} ({q[:38]}): {len(r['df'])} rows in {time.time() - t1:.3f}s")
+    worst_city = generate_sql_and_answer("Which city lost the most money at night?", conn)
+    assert worst_city["chart_sort"] == "asc", f"Expected asc chart_sort, got {worst_city.get('chart_sort')}"
+    assert worst_city["df"].iloc[0]["city"] == "Gurugram", f"Expected Gurugram (largest total loss) first, got {worst_city['df'].iloc[0]['city']}"
+    assert worst_city["df"].sort_values("full_cm_per_order").iloc[0]["city"] == "Hyderabad"
+    wk9_city = generate_sql_and_answer("Show Week 9 night orders and margin by city", conn)
+    assert len(wk9_city["df"]) == 4, f"Expected 4 city rows for Week 9 night, got {len(wk9_city['df'])}"
+    store_ext = generate_sql_and_answer("Which store has the highest and lowest night orders?", conn)
+    assert int(store_ext["df"].iloc[0]["orders"]) >= int(store_ext["df"].iloc[-1]["orders"]), "Expected stores sorted by orders desc"
+    ood = generate_sql_and_answer("What is the weather in Mumbai?", conn)
+    assert "error" in ood, f"Expected OOD weather query to be rejected, got {ood}"
     blocked = generate_sql_and_answer(queries[-1], conn)
     assert "error" in blocked, "Expected non-SELECT query to be blocked"
-    print(f"Chat tests passed ({len(queries)} cases).")
+    print(f"Chat tests passed ({len(queries) + 1} cases).")
 
 
 def test_streamlit_app():

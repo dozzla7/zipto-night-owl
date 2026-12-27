@@ -50,7 +50,7 @@ def get_palette(dark: bool) -> dict:
             "grid": "rgba(255, 255, 255, 0.06)",
             "axis": "#9CA3AF",
             "neutral": "#F4F4F5",
-            "neutral_soft": "#2E2E38",
+            "neutral_soft": "#52525B",
             "neutral_text": "#FAFAFA",
             "inv_bg": "#FFFFFF",
             "inv_text": "#09090B",
@@ -137,13 +137,19 @@ def inject_theme_css(p: dict):
             font-size: 0.82rem !important;
         }}
         /* Rounded Pill Inputs, Selectboxes & Bottom Chat Bar — Cloud & Local Parity */
-        div[data-testid="stSelectbox"] div[data-baseweb="select"] > div,
-        div[data-testid="stMultiSelect"] div[data-baseweb="select"] > div,
+        div[data-testid="stSelectbox"] [data-baseweb="select"],
+        div[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        div[data-testid="stSelectbox"] [data-baseweb="select"] > div > div,
+        div[data-testid="stMultiSelect"] [data-baseweb="select"],
+        div[data-testid="stMultiSelect"] [data-baseweb="select"] > div,
+        div[data-testid="stMultiSelect"] [data-baseweb="select"] > div > div,
+        [data-baseweb="select"],
         [data-baseweb="select"] > div,
         [data-baseweb="select"] > div > div,
         [data-baseweb="input"] > div {{
+            background: var(--surface) !important;
             background-color: var(--surface) !important;
-            border-color: var(--border) !important;
+            border-color: {p['border_hex']} !important;
             color: var(--text) !important;
             border-radius: 14px !important;
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -194,14 +200,22 @@ def inject_theme_css(p: dict):
             fill: var(--text) !important;
             color: var(--text) !important;
         }}
+        div[data-testid="stMultiSelect"] [data-baseweb="tag"],
+        span[data-baseweb="tag"],
         [data-baseweb="tag"] {{
+            background: var(--surface-alt) !important;
             background-color: var(--surface-alt) !important;
-            border: 1px solid var(--border) !important;
+            border: 1px solid {p['border_hex']} !important;
             border-radius: 999px !important;
+            color: var(--text) !important;
         }}
-        [data-baseweb="tag"] span, [data-baseweb="tag"] svg {{
+        div[data-testid="stMultiSelect"] [data-baseweb="tag"] *,
+        [data-baseweb="tag"] span,
+        [data-baseweb="tag"] svg {{
             color: var(--text) !important;
             fill: var(--text) !important;
+            background: transparent !important;
+            background-color: transparent !important;
         }}
         [data-baseweb="popover"],
         [data-baseweb="popover"] > div,
@@ -282,6 +296,20 @@ def inject_theme_css(p: dict):
         }}
         [data-testid="stRadio"] label span, [data-testid="stRadio"] p {{
             color: var(--text) !important;
+        }}
+        div[data-testid="stRadio"] [data-baseweb="radio"] > div:first-child,
+        div[data-testid="stRadio"] label > div:first-child {{
+            background-color: var(--surface) !important;
+            border: 2px solid var(--muted) !important;
+        }}
+        div[data-testid="stRadio"] [data-baseweb="radio"]:has(input:checked) > div:first-child,
+        div[data-testid="stRadio"] label:has(input:checked) > div:first-child {{
+            background-color: var(--inv-bg) !important;
+            border-color: var(--inv-bg) !important;
+        }}
+        div[data-testid="stRadio"] [data-baseweb="radio"]:has(input:checked) > div:first-child > div,
+        div[data-testid="stRadio"] label:has(input:checked) > div:first-child > div {{
+            background-color: var(--inv-text) !important;
         }}
         [data-testid="stCode"], pre, code {{
             background-color: var(--surface-alt) !important;
@@ -376,7 +404,8 @@ def inject_theme_css(p: dict):
             border: 1px solid var(--border);
             border-radius: 20px;
             padding: 0.95rem 1.05rem;
-            min-height: 118px;
+            min-height: 128px;
+            height: 128px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -416,7 +445,7 @@ def inject_theme_css(p: dict):
             flex-wrap: wrap;
         }}
         .kpi-value {{
-            font-size: 1.45rem;
+            font-size: 1.38rem;
             font-weight: 700;
             letter-spacing: -0.02em;
             color: var(--text);
@@ -426,16 +455,23 @@ def inject_theme_css(p: dict):
         .delta-pill {{
             display: inline-flex;
             align-items: center;
-            font-size: 0.72rem;
+            font-size: 0.71rem;
             font-weight: 700;
-            padding: 3px 9px;
+            padding: 3px 8px;
             border-radius: 999px;
             white-space: nowrap;
         }}
         .delta-pos {{ background: {p['pos_bg']}; color: {p['pos_text']}; }}
         .delta-neg {{ background: {p['neg_bg']}; color: {p['neg_text']}; }}
         .delta-neu {{ background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }}
-        .kpi-sub {{ font-size: 0.73rem; color: var(--muted); line-height: 1.3; }}
+        .kpi-sub {{
+            font-size: 0.72rem;
+            color: var(--muted);
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }}
         .note-inline {{
             font-size: 0.81rem;
             color: var(--muted);
@@ -657,6 +693,11 @@ def fmt_inr_compact(val: float) -> str:
     return f"{sign}₹{av:,.0f}"
 
 
+def fmt_signed_inr(val: float, decimals: int = 2) -> str:
+    sign = "+" if val > 0 else ("-" if val < 0 else "")
+    return f"{sign}₹{abs(val):,.{decimals}f}"
+
+
 def kpi_bento_html(label: str, value: str, pill_txt: str, sub: str, pill_tone: str = "neu", delay_ms: int = 0) -> str:
     pill_cls = f"delta-pill delta-{pill_tone}"
     arrow = "▲ " if pill_tone == "pos" else ("▼ " if pill_tone == "neg" else "")
@@ -746,12 +787,12 @@ def sql_df_formats(df: pd.DataFrame):
         elif cl in ("orders", "assigned_users", "total_orders", "active_customers", "week_num", "hour_ist"):
             fmt_map[col] = "{:,}"
             right_cols.append(col)
-        elif any(k in cl for k in ["total_full_cm", "net_gmv", "gross_gmv", "refunded_gmv"]):
+        elif any(k in cl for k in ["total_full_cm", "net_gmv", "gross_gmv", "refunded_gmv", "total_store_cost"]):
             fmt_map[col] = "₹{:,.0f}"
             right_cols.append(col)
             if "cm" in cl:
                 margin_cols.append(col)
-        elif any(k in cl for k in ["gmv", "aov", "discount", "cm", "rev"]):
+        elif any(k in cl for k in ["gmv", "aov", "discount", "cm", "rev", "cost", "fee", "loss", "margin"]):
             fmt_map[col] = "₹{:,.2f}"
             right_cols.append(col)
             if "cm" in cl:
@@ -904,9 +945,9 @@ if active_tab == TAB_OPTIONS[0]:
             gmv_pill, gmv_tone = f"{100*refund_gmv/gross_gmv:.1f}% ref", "neu"
             aov_pill, aov_tone = f"Night ₹{night_sub['gmv'].mean():.0f}", "neu"
             aov_sub = f"Day ₹{day_sub['gmv'].mean():.0f} (-₹{day_sub['gmv'].mean()-night_sub['gmv'].mean():.0f} gap)"
-            cm_pill = f"Night ₹{n_cm_sub:+.1f}"
+            cm_pill = f"Night {fmt_signed_inr(n_cm_sub, 2)}"
             cm_tone = "pos" if n_cm_sub >= 0 else "neg"
-            cm_sub = f"Day ₹{d_cm_sub:+.2f} vs Night ₹{n_cm_sub:+.2f}"
+            cm_sub = f"Day {fmt_signed_inr(d_cm_sub, 2)} · Night {fmt_signed_inr(n_cm_sub, 2)}"
             ot_n, ot_d = 100 * night_sub["on_time"].mean(), 100 * day_sub["on_time"].mean()
             ot_pill, ot_tone = f"Night {ot_n:.0f}%", "pos" if ot_n >= 75 else "neg"
             ot_sub = f"Day {ot_d:.1f}% vs Night {ot_n:.1f}%"
@@ -918,7 +959,7 @@ if active_tab == TAB_OPTIONS[0]:
             aov_sub = f"Avg delivery fee ₹{filtered['delivery_fee'].mean():.2f}"
             cm_pill = "Profitable" if cm_per_order >= 0 else "Loss"
             cm_tone = "pos" if cm_per_order >= 0 else "neg"
-            cm_sub = f"Var ₹{total_var_cm/n_orders:+.2f} · Store -₹{total_store_cost/n_orders:.2f}"
+            cm_sub = f"Var {fmt_signed_inr(total_var_cm/n_orders, 2)} · Store -₹{total_store_cost/n_orders:.2f}"
             ot_pill = "SLA Met" if ontime_pct >= 75 else "Below SLA"
             ot_tone = "pos" if ontime_pct >= 75 else "neg"
             ot_sub = f"{int(filtered['on_time'].sum()):,} within {filtered['promised_minutes'].mean():.0f}m"
@@ -941,7 +982,7 @@ if active_tab == TAB_OPTIONS[0]:
         k1.markdown(kpi_bento_html("Delivered Orders", f"{n_orders:,}", ord_pill, ord_sub, ord_tone, 0), unsafe_allow_html=True)
         k2.markdown(kpi_bento_html("Net GMV", fmt_inr_compact(net_gmv), gmv_pill, f"Gross {fmt_inr_compact(gross_gmv)}", gmv_tone, 45), unsafe_allow_html=True)
         k3.markdown(kpi_bento_html("AOV (GMV)", f"₹{aov:,.0f}", aov_pill, aov_sub, aov_tone, 90), unsafe_allow_html=True)
-        k4.markdown(kpi_bento_html("Margin / Order", f"₹{cm_per_order:+,.2f}", cm_pill, cm_sub, cm_tone, 135), unsafe_allow_html=True)
+        k4.markdown(kpi_bento_html("Margin / Order", fmt_signed_inr(cm_per_order, 2), cm_pill, cm_sub, cm_tone, 135), unsafe_allow_html=True)
         k5.markdown(kpi_bento_html("Night Repeat", night_rep_val, night_rep_pill, night_rep_sub, night_rep_tone, 180), unsafe_allow_html=True)
         k6.markdown(kpi_bento_html("On-Time SLA", f"{ontime_pct:.1f}%", ot_pill, ot_sub, ot_tone, 225), unsafe_allow_html=True)
 
@@ -1533,6 +1574,24 @@ elif active_tab == TAB_OPTIONS[2]:
         fm, rc, mc = sql_df_formats(q_df)
         render_html_table(q_df, pal, formats=fm, right_align_cols=rc, margin_cols=mc)
 
+    st.markdown('<div class="step-header" style="margin-top:0.95rem">Step 3 · CFO Decision Memo &amp; AI Judgment Log (M6 &amp; M7)</div>', unsafe_allow_html=True)
+    with st.expander("M6 · 1-Page Executive CFO Memo (Decision, 3 Proofs & Risks)", expanded=False):
+        st.markdown(
+            "**Decision:** **Keep Night Owl open in Bengaluru & Mumbai at a ₹25 delivery fee (drop ₹0 free delivery immediately), and pause Gurugram & Hyderabad night operations** until store density exceeds the **37.1 orders/store-night** break-even threshold.\n\n"
+            "**3 Quantitative Proofs:**\n"
+            "1. **Fixed store rent + free delivery create the loss:** Night variable margin is positive (**+₹48.71/order**), yet allocating **₹20.61 L** of fixed store-night rent (`₹2,300 × 896 store-nights`, `-₹70.23/order`) flips night Contribution Margin to **-₹21.52/order** (`-₹6.32 L` net loss over 8 weeks).\n"
+            "2. **City divergence is structural:** **Hyderabad (-₹52.14/order)** and **Gurugram (-₹50.65/order)** generate 84% of night losses at only **22.6–23.4 orders/store-night**, whereas **Bengaluru (-₹1.77/order at 45.0 orders/store-night)** and **Mumbai (-₹9.41/order at 40.1 orders/store-night)** already turn profitable in the paid Control arm (**+₹7.03** and **+₹2.80 CM/user**).\n"
+            "3. **Free delivery burns margin without building habit:** Waiving the ₹25 fee generated a **+14.85% lift** overall, but the lift decayed from **+34.03% (Wk 9)** to **-0.03% (Wk 16)**, deepened losses by **-₹22.25/user**, and produced zero daytime halo (**DiD = -0.0530 orders/user, p = 0.0889**).\n\n"
+            "**Risks & Mitigations:** Customer churn upon sunsetting free delivery (mitigate with targeted `NIGHT15` / ₹399+ MOV basket threshold); lower night coverage if Gurugram/Hyderabad pause (consolidate to 1–2 hub stores instead of all 4); and refund leakage (`2.72%` night vs `1.81%` day, adding up to `-₹10.02/order` worst-case exposure)."
+        )
+
+    with st.expander("M7 · AI Judgment (Where AI Helped, Verification & Caught Mistake)", expanded=False):
+        st.markdown(
+            "- **Where AI Helped:** Accelerated cross-table SQLite reconciliation (`orders` + `store_nights` + `experiment_assignment`), parametric Bootstrap & Welch tests, chart templating, and the deterministic NL-to-SQL query router.\n"
+            "- **How Every Metric Was Checked:** All 12 KPIs were independently cross-verified across both Pandas (`src/verify_12_questions.py`) and read-only SQLite (`sql/12_questions.sql`), asserting exact balance against `340,249` raw rows and `896` post-launch store-nights.\n"
+            "- **Real AI Mistake Caught:** Initial naive timestamp parsing treated `legacy_pos` UTC strings (`'Z'`) as IST and didn't link `-R` negative refund rows (`+6h` offset) back to parent orders—creating **3,438 phantom pre-launch night orders** and misclassifying `1,357` night refunds into daytime windows before explicit `+05:30` IST normalization and ID normalization were enforced."
+        )
+
 # ==============================================================================
 # TAB 4: BONUS & ASK DATA (+30 PTS)
 # ==============================================================================
@@ -1679,7 +1738,7 @@ else:
         res = generate_sql_and_answer(active_q, conn)
         st.session_state.chat_history.append({"question": active_q, "result": res})
 
-    for c_idx, item in enumerate(reversed(st.session_state.chat_history)):
+    for c_idx, item in enumerate(st.session_state.chat_history):
         with st.chat_message("user"):
             st.write(item["question"])
         with st.chat_message("assistant"):
@@ -1703,7 +1762,8 @@ else:
                                 tooltip=list(df_ans.columns),
                             )
                         else:
-                            sort_arg = alt.EncodingSortField(field=yc, order="descending") if xc in ("city", "store_id", "promo_code") else None
+                            sort_dir = "ascending" if res.get("chart_sort") == "asc" else "descending"
+                            sort_arg = alt.EncodingSortField(field=yc, order=sort_dir) if xc in ("city", "store_id", "promo_code", "component") else None
                             ch_q = alt.Chart(df_ans).mark_bar(color=pal["neutral"], cornerRadius=7).encode(
                                 x=alt.X(f"{xc}:N", sort=sort_arg, axis=alt.Axis(labelAngle=0, labelOverlap=False)),
                                 y=f"{yc}:Q",

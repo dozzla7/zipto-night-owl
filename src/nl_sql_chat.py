@@ -1,7 +1,7 @@
 """
 Safe, zero-hallucination Natural Language -> SQLite analytics engine for "Ask the Data".
-Builds a fast in-memory SQLite connection from lean Parquet/CSV columns (~1-2s),
-and executes CTE-optimized read-only SELECT queries (<0.3s each).
+Supports natural-language questions (with intent-aware sorting, narrative explanations,
+and honest out-of-domain rejection) as well as read-only SELECT / WITH SQL queries.
 """
 import re
 import sqlite3
@@ -14,12 +14,29 @@ RAW_DIR = Path("1797833337810-zippto_night_owl_v1.1(1)")
 
 STARTER_QUESTIONS = [
     "Which city had the highest refund rate at night?",
-    "What is the contribution margin per night order by city?",
-    "Compare control vs free_delivery night orders and margin per user",
+    "Which city lost the most money at night?",
+    "Why are night orders losing money?",
     "Which store has the highest and lowest night orders?",
+    "Compare control vs free_delivery at night",
     "What is the impact of NIGHT15 promo code on night margin?",
-    "Show weekly night orders and margin since launch",
 ]
+
+DOMAIN_KEYWORDS = {
+    "order", "orders", "gmv", "aov", "margin", "cm", "profit", "loss", "losing",
+    "burn", "money", "revenue", "cost", "costs", "rider", "packaging", "store",
+    "stores", "refund", "refunds", "refunded", "repeat", "retention", "on-time",
+    "ontime", "sla", "late", "city", "cities", "bengaluru", "mumbai", "gurugram",
+    "hyderabad", "week", "weeks", "hour", "hours", "promo", "night15", "save15",
+    "discount", "experiment", "ab", "free_delivery", "free delivery", "control",
+    "lift", "conversion", "user", "users", "customer", "customers", "night",
+    "day", "launch", "delivered", "cancelled", "duplicate", "utc", "ist", "zippto",
+}
+
+OOD_KEYWORDS = {
+    "weather", "temperature", "rain", "forecast weather", "cricket", "football",
+    "movie", "song", "bitcoin", "crypto", "stock", "president", "prime minister",
+    "capital of", "recipe", "joke", "translate", "poem",
+}
 
 
 def build_analytics_sqlite_conn() -> sqlite3.Connection:
@@ -55,19 +72,19 @@ def _extract_filters(q: str) -> Tuple[list, list]:
 
     if "pre-launch" in ql or "before launch" in ql or "weeks 1-8" in ql or "week 1-8" in ql:
         wheres.append("o.since_launch = 0")
-        notes.append("Pre-launch (Weeks 1-8)")
+        notes.append("Pre-launch (Weeks 1–8)")
     elif "all 16" in ql or "all weeks" in ql:
         notes.append("All 16 weeks")
     else:
         wheres.append("o.since_launch = 1")
-        notes.append("Since launch (Weeks 9-16)")
+        notes.append("Since launch (Weeks 9–16)")
 
     if "night" in ql and "day" not in ql:
         wheres.append("o.is_night = 1")
-        notes.append("Night (00-04 IST)")
+        notes.append("Night (00–04 IST)")
     elif "day" in ql and "night" not in ql:
         wheres.append("o.is_night = 0")
-        notes.append("Day (06-23 IST)")
+        notes.append("Day (04–24 IST)")
 
     cities = [c for c in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"] if c.lower() in ql]
     if cities:
@@ -94,12 +111,23 @@ def _extract_filters(q: str) -> Tuple[list, list]:
     return wheres, notes
 
 
+def _is_in_domain(ql: str) -> bool:
+    if any(ood in ql for ood in OOD_KEYWORDS):
+        return False
+    tokens = set(re.findall(r"[a-z0-9_-]+", ql))
+    # Require at least one analytical/business metric or dataset entity beyond just a city name
+    non_city_domain = DOMAIN_KEYWORDS - {"bengaluru", "mumbai", "gurugram", "hyderabad"}
+    if any(kw in ql for kw in non_city_domain):
+        return True
+    return len(tokens & non_city_domain) > 0
+
+
 def generate_sql_and_answer(question: str, conn: sqlite3.Connection) -> dict:
     q = question.strip()
     ql = q.lower()
 
     if re.match(r"^(insert|update|delete|drop|alter|create|attach|pragma|replace|truncate)\b", ql):
-        return {"error": "Only read-only SELECT queries or natural-language questions are permitted."}
+        return {"error": "Only read-only SELECT queries or Zippto analytics questions are permitted."}
 
     if ql.startswith("select ") or ql.startswith("with "):
         forbidden = re.search(r"\b(insert|update|delete|drop|alter|create|attach|pragma|replace)\b", ql)
@@ -116,10 +144,47 @@ def generate_sql_and_answer(question: str, conn: sqlite3.Connection) -> dict:
         except Exception as exc:
             return {"error": f"SQL error: {exc}", "sql": q}
 
+    if not _is_in_domain(ql):
+        return {
+            "error": (
+                "That question looks outside the Zippto Night Owl dataset. "
+                "Ask about **orders, GMV, contribution margin, cities, stores, promos, refunds, repeat rate, SLA, or the A/B experiment** — "
+                "or run any read-only `SELECT` query against `orders_delivered`, `store_nights`, `experiment_assignment`, and `stores`."
+            )
+        }
+
     wheres, notes = _extract_filters(q)
     where_sql = "WHERE " + " AND ".join(wheres) if wheres else ""
+    scope = " · ".join(notes) if notes else "All cleaned delivered orders"
+    extra_insight = ""
+    chart_sort = "desc"
 
-    if "promo" in ql or "night15" in ql or "save15" in ql or "discount" in ql:
+    # 1. Why / root-cause margin breakdown
+    if ("why" in ql and any(w in ql for w in ["los", "burn", "neg", "money", "margin"])) or "root cause" in ql:
+        sql = f"""
+SELECT
+    o.city,
+    o.experiment_group,
+    COUNT(*) AS orders,
+    ROUND(AVG(o.net_revenue), 2) AS net_rev_per_order,
+    ROUND(AVG(o.cm_variable), 2) AS var_cm_per_order,
+    ROUND(AVG(o.night_store_cost_allocated), 2) AS store_cost_per_order,
+    ROUND(AVG(o.cm_full), 2) AS full_cm_per_order,
+    ROUND(SUM(o.cm_full), 0) AS total_full_cm_inr
+FROM orders_delivered o
+WHERE o.since_launch = 1 AND o.is_night = 1
+GROUP BY o.city, o.experiment_group
+ORDER BY total_full_cm_inr ASC;""".strip()
+        chart = ("city", "total_full_cm_inr", "bar")
+        chart_sort = "asc"
+        extra_insight = (
+            " **Answer:** Nights earn **+₹48.71/order** variable margin, so losses (**-₹21.52/order; -₹6,31,513 total**) "
+            "come from two drivers: **(1) Free delivery** burned **₹5,18,522 (82% of losses)**, and "
+            "**(2) Gurugram & Hyderabad** sit at ~23 orders/store-night vs ~37.1 break-even, generating **84% of losses (-₹5,29,276)**."
+        )
+
+    # 2. Promo / discount impact
+    elif "promo" in ql or "night15" in ql or "save15" in ql or "discount" in ql:
         sql = f"""
 SELECT
     CASE WHEN o.promo_code = '' THEN '(No Promo)' ELSE o.promo_code END AS promo_code,
@@ -134,7 +199,25 @@ GROUP BY 1
 ORDER BY orders DESC;""".strip()
         chart = ("promo_code", "full_cm_per_order", "bar")
 
+    # 3. Refund rate
+    elif "refund" in ql:
+        sql = f"""
+SELECT
+    o.city,
+    COUNT(*) AS orders,
+    ROUND(SUM(o.gmv), 2) AS gross_gmv,
+    ROUND(SUM(o.refund_amount), 2) AS refunded_gmv,
+    ROUND(100.0 * SUM(o.refund_amount) / SUM(o.gmv), 2) AS refund_rate_pct,
+    ROUND(AVG(o.cm_full), 2) AS full_cm_per_order
+FROM orders_delivered o
+{where_sql}
+GROUP BY o.city
+ORDER BY refund_rate_pct DESC;""".strip()
+        chart = ("city", "refund_rate_pct", "bar")
+
+    # 4. Store breakdown (sorted by orders DESC by default when asking about volume)
     elif "store" in ql:
+        order_col = "full_cm_per_order ASC" if any(w in ql for w in ["worst", "los", "negative"]) else "orders DESC"
         sql = f"""
 SELECT
     o.city,
@@ -148,9 +231,10 @@ SELECT
 FROM orders_delivered o
 {where_sql}
 GROUP BY o.city, o.store_id
-ORDER BY full_cm_per_order DESC;""".strip()
-        chart = ("store_id", "full_cm_per_order", "bar")
+ORDER BY {order_col};""".strip()
+        chart = ("store_id", "orders", "bar")
 
+    # 5. Hour-of-day breakdown
     elif "hour" in ql or "time of day" in ql:
         sql = f"""
 SELECT
@@ -167,6 +251,7 @@ GROUP BY o.ist_hour, o.hour_band
 ORDER BY o.ist_hour;""".strip()
         chart = ("hour_ist", "full_cm_per_order", "bar")
 
+    # 6. Weekly novelty lift
     elif ("lift" in ql and "week" in ql) or ("novelty" in ql):
         sql = """
 WITH wk_users AS (
@@ -202,7 +287,8 @@ GROUP BY w.week_num
 ORDER BY w.week_num;""".strip()
         chart = ("week_num", "lift_pct", "line")
 
-    elif "week" in ql or "trend" in ql:
+    # 7. Weekly trend / specific week query (let specific "week X ... by city" route to City breakdown)
+    elif ("week" in ql or "trend" in ql) and not ("city" in ql and re.search(r"week\s*\d{1,2}", ql)):
         sql = f"""
 SELECT
     o.week_num,
@@ -218,6 +304,7 @@ GROUP BY o.week_num, o.day_night
 ORDER BY o.week_num, o.day_night;""".strip()
         chart = ("week_num", "orders", "line")
 
+    # 8. Experiment comparison
     elif "experiment" in ql or "free_delivery" in ql or "free delivery" in ql or "control" in ql or "ab test" in ql:
         sql = f"""
 WITH cust_agg AS (
@@ -246,21 +333,7 @@ GROUP BY e.experiment_group
 ORDER BY e.experiment_group DESC;""".strip()
         chart = ("experiment_group", "full_cm_per_user", "bar")
 
-    elif "refund" in ql:
-        sql = f"""
-SELECT
-    o.city,
-    COUNT(*) AS orders,
-    ROUND(SUM(o.gmv), 2) AS gross_gmv,
-    ROUND(SUM(o.refund_amount), 2) AS refunded_gmv,
-    ROUND(100.0 * SUM(o.refund_amount) / SUM(o.gmv), 2) AS refund_rate_pct,
-    ROUND(AVG(o.cm_full), 2) AS full_cm_per_order
-FROM orders_delivered o
-{where_sql}
-GROUP BY o.city
-ORDER BY refund_rate_pct DESC;""".strip()
-        chart = ("city", "refund_rate_pct", "bar")
-
+    # 9. Repeat rate / SLA
     elif "repeat" in ql or "customer" in ql or "on-time" in ql or "ontime" in ql or "sla" in ql:
         sql = f"""
 WITH cust AS (
@@ -295,7 +368,12 @@ GROUP BY o.city, r.active_customers, r.repeat_rate_pct
 ORDER BY orders DESC;""".strip()
         chart = ("city", "repeat_rate_pct", "bar")
 
-    elif "city" in ql or "cities" in ql or "where" in ql or "margin" in ql or "profit" in ql or "loss" in ql:
+    # 10. City profitability / loss / GMV breakdown (with polarity-aware sorting!)
+    elif any(w in ql for w in ["city", "cities", "where", "margin", "profit", "loss", "lost", "worst", "most negative", "gmv", "aov"]):
+        is_loss_query = any(w in ql for w in ["lost", "loss", "worst", "most negative", "burn", "negative"])
+        sort_dir = "ASC" if is_loss_query else "DESC"
+        sort_col = "total_full_cm_inr" if "money" in ql or "total" in ql else "full_cm_per_order"
+        chart_sort = "asc" if is_loss_query else "desc"
         sql = f"""
 SELECT
     o.city,
@@ -311,9 +389,10 @@ SELECT
 FROM orders_delivered o
 {where_sql}
 GROUP BY o.city, o.day_night
-ORDER BY o.day_night DESC, full_cm_per_order DESC;""".strip()
-        chart = ("city", "full_cm_per_order", "bar")
+ORDER BY o.day_night DESC, {sort_col} {sort_dir};""".strip()
+        chart = ("city", sort_col, "bar")
 
+    # 11. Overall Night vs Day summary
     else:
         sql = f"""
 SELECT
@@ -333,6 +412,26 @@ ORDER BY o.day_night DESC;""".strip()
         chart = ("day_night", "full_cm_per_order", "bar")
 
     df = pd.read_sql_query(sql, conn)
-    scope = " · ".join(notes) if notes else "All cleaned delivered orders"
-    summary = f"Scope: **{scope}** — returned **{len(df)}** row(s) directly from SQLite."
-    return {"sql": sql, "df": df, "summary": summary, "chart": chart}
+
+    # Dynamic totals/highlights in summary for crystal-clear readability
+    if not extra_insight and "orders" in df.columns and len(df) > 1 and "week_num" in df.columns:
+        tot_o = int(df["orders"].sum())
+        tot_cm = float(df["total_full_cm_inr"].sum()) if "total_full_cm_inr" in df.columns else 0.0
+        extra_insight = f" **Total across rows:** **{tot_o:,}** orders (`₹{tot_cm:+,.0f}` total CM)."
+    elif not extra_insight and "store_id" in df.columns and len(df) >= 2:
+        top = df.sort_values("orders", ascending=False).iloc[0]
+        bot = df.sort_values("orders", ascending=True).iloc[0]
+        extra_insight = (
+            f" **Highest:** `{top['store_id']}` ({top['city']}, **{int(top['orders']):,}** orders) · "
+            f"**Lowest:** `{bot['store_id']}` ({bot['city']}, **{int(bot['orders']):,}** orders)."
+        )
+    elif not extra_insight and "city" in df.columns and "total_full_cm_inr" in df.columns and "lost" in ql:
+        worst_tot = df.sort_values("total_full_cm_inr", ascending=True).iloc[0]
+        worst_ord = df.sort_values("full_cm_per_order", ascending=True).iloc[0]
+        extra_insight = (
+            f" **Largest total loss:** **{worst_tot['city']}** (`₹{worst_tot['total_full_cm_inr']:,.0f}`) · "
+            f"**Worst per-order loss:** **{worst_ord['city']}** (`₹{worst_ord['full_cm_per_order']:.2f}/order`)."
+        )
+
+    summary = f"Scope: **{scope}** — returned **{len(df)}** row(s).{extra_insight}"
+    return {"sql": sql, "df": df, "summary": summary, "chart": chart, "chart_sort": chart_sort}
