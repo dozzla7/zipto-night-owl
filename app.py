@@ -660,7 +660,18 @@ def render_html_table(
 
 @st.cache_data
 def load_all_data():
-    orders = pd.read_parquet(PROC_DIR / "orders_delivered.parquet")
+    import gc
+    order_cols = [
+        "customer_id", "store_id", "city", "ist_date", "ist_hour", "hour_band",
+        "week_num", "is_night", "since_launch", "gmv", "discount", "delivery_fee",
+        "refund_amount", "net_gmv", "promised_minutes", "on_time",
+        "rider_cost_per_order", "packaging_cost", "night_store_cost_allocated",
+        "cm_variable", "experiment_group",
+    ]
+    orders = pd.read_parquet(PROC_DIR / "orders_delivered.parquet", columns=order_cols)
+    orders["order_id"] = np.arange(len(orders), dtype=np.int32)
+    for icol in ["ist_hour", "week_num", "promised_minutes"]:
+        orders[icol] = orders[icol].astype(np.int16)
     store_nights = pd.read_parquet(PROC_DIR / "store_nights.parquet")
     stores_dim = pd.read_csv(RAW_DIR / "stores.csv", dtype=str)
     stores_dim["night_enabled_bool"] = stores_dim["night_enabled"] == "True"
@@ -675,6 +686,7 @@ def load_all_data():
         exp_out = json.load(f)
     with open(PROC_DIR / "bonus_and_robustness.json") as f:
         bonus = json.load(f)
+    gc.collect()
     return orders, store_nights, stores_dim, forecast_daily, dq_audit, q1_12, ue, exp_out, bonus
 
 

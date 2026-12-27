@@ -40,6 +40,7 @@ OOD_KEYWORDS = {
 
 
 def build_analytics_sqlite_conn() -> sqlite3.Connection:
+    import gc
     conn = sqlite3.connect(":memory:", check_same_thread=False)
     cols = [
         "order_id", "customer_id", "store_id", "city", "ist_hour", "hour_band",
@@ -50,14 +51,19 @@ def build_analytics_sqlite_conn() -> sqlite3.Connection:
     ]
     df_sql = pd.read_parquet(PROC_DIR / "orders_delivered.parquet", columns=cols)
     for bcol in ["is_night", "since_launch", "on_time"]:
-        df_sql[bcol] = df_sql[bcol].astype(int)
-    df_sql.to_sql("orders_delivered", conn, index=False, chunksize=50000)
+        df_sql[bcol] = df_sql[bcol].astype("int8")
+    df_sql.to_sql("orders_delivered", conn, index=False, chunksize=25000)
+    del df_sql
 
     sn = pd.read_parquet(PROC_DIR / "store_nights.parquet")
     sn["ist_date"] = sn["ist_date"].astype(str)
     sn.to_sql("store_nights", conn, index=False)
+    del sn
 
-    pd.read_csv(RAW_DIR / "experiment_assignment.csv", dtype=str).to_sql("experiment_assignment", conn, index=False)
+    exp = pd.read_csv(RAW_DIR / "experiment_assignment.csv", dtype=str)
+    exp.to_sql("experiment_assignment", conn, index=False)
+    del exp
+    gc.collect()
     pd.read_csv(RAW_DIR / "stores.csv", dtype=str).to_sql("stores", conn, index=False)
 
     conn.execute("CREATE INDEX idx_exp_cust ON experiment_assignment(customer_id);")
