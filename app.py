@@ -204,40 +204,22 @@ def inject_theme_css(p: dict):
             fill: var(--text) !important;
             color: var(--text) !important;
         }}
-        /* Persistent Section Tabs (styled st.radio for zero rerun reset) */
-        .nav-tabs-wrap [data-testid="stRadio"] > div {{
-            flex-direction: row !important;
-            flex-wrap: wrap !important;
-            gap: 0.45rem !important;
-            border-bottom: 1px solid var(--border) !important;
-            padding-bottom: 0.55rem !important;
-            margin-bottom: 0.65rem !important;
-        }}
-        .nav-tabs-wrap [data-testid="stRadio"] label {{
-            background-color: var(--surface) !important;
-            border: 1px solid var(--border) !important;
-            border-radius: 8px !important;
-            padding: 0.38rem 0.85rem !important;
-            margin: 0 !important;
-            cursor: pointer !important;
-            transition: background-color 0.18s ease, border-color 0.18s ease;
-        }}
-        .nav-tabs-wrap [data-testid="stRadio"] label:hover {{
+        /* Persistent 4-column Nav Buttons */
+        button[kind="primary"] {{
             background-color: var(--surface-alt) !important;
-            border-color: var(--accent) !important;
-        }}
-        .nav-tabs-wrap [data-testid="stRadio"] label:has(input:checked) {{
-            background-color: var(--surface-alt) !important;
-            border-color: var(--accent) !important;
-        }}
-        .nav-tabs-wrap [data-testid="stRadio"] label > div:first-child {{
-            display: none !important;
-        }}
-        .nav-tabs-wrap [data-testid="stRadio"] label p {{
-            font-size: 0.85rem !important;
-            font-weight: 600 !important;
             color: var(--text) !important;
-            margin: 0 !important;
+            border: 1.5px solid var(--accent) !important;
+            font-weight: 700 !important;
+        }}
+        button[kind="secondary"] {{
+            background-color: var(--surface) !important;
+            color: var(--muted) !important;
+            border: 1px solid var(--border) !important;
+            font-weight: 600 !important;
+        }}
+        button[kind="secondary"]:hover {{
+            color: var(--text) !important;
+            border-color: var(--accent) !important;
         }}
         /* Radio & Buttons */
         [data-testid="stRadio"] label span, [data-testid="stRadio"] p {{
@@ -289,6 +271,10 @@ def inject_theme_css(p: dict):
             background-color: var(--surface-alt) !important;
             border: 1px solid var(--border) !important;
             border-radius: 8px !important;
+        }}
+        [data-testid="stElementToolbar"] {{
+            top: 6px !important;
+            right: 6px !important;
         }}
         [data-testid="stElementToolbar"] button,
         [data-testid="stElementToolbar"] svg {{
@@ -733,16 +719,23 @@ store_ctx = compute_store_cost_context(
     filtered, store_nights_df, stores_dim, sel_cities, sel_weeks, includes_night, sel_exp_group
 )
 
-# --- Persistent Step Navigation (stays on active section across reruns & chat clicks) ---
-st.markdown('<div class="nav-tabs-wrap">', unsafe_allow_html=True)
-active_tab = st.radio(
-    "Section",
-    TAB_OPTIONS,
-    horizontal=True,
-    label_visibility="collapsed",
-    key="nav_tabs",
-)
-st.markdown('</div>', unsafe_allow_html=True)
+# --- Persistent 4-Column Step Navigation (single row, zero rerun reset) ---
+if "active_tab" not in st.session_state:
+    st.session_state["active_tab"] = TAB_OPTIONS[0]
+
+nav_cols = st.columns(4)
+for idx, tab_lbl in enumerate(TAB_OPTIONS):
+    is_active = st.session_state["active_tab"] == tab_lbl
+    if nav_cols[idx].button(
+        tab_lbl,
+        key=f"nav_btn_{idx}",
+        type="primary" if is_active else "secondary",
+        use_container_width=True,
+    ):
+        st.session_state["active_tab"] = tab_lbl
+        st.rerun()
+
+active_tab = st.session_state["active_tab"]
 
 # ==============================================================================
 # TAB 1: OVERVIEW & UNIT ECONOMICS (M5 + M2)

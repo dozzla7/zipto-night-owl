@@ -33,29 +33,25 @@ def test_streamlit_app():
     at.toggle[0].set_value(True).run()
     assert not at.exception, f"Dark mode toggle ON raised exceptions: {at.exception}"
 
-    # Switch Waterfall slice radio[1] in Dark Mode (radio[0] is section nav)
-    at.radio[1].set_value("Day (04\u201324 IST)").run()
+    # Switch Waterfall slice radio[0] in Dark Mode
+    at.radio[0].set_value("Day (04\u201324 IST)").run()
     assert not at.exception, f"Day waterfall slice raised exceptions: {at.exception}"
-    at.radio[1].set_value("Filtered Slice").run()
+    at.radio[0].set_value("Filtered Slice").run()
     assert not at.exception, f"Filtered waterfall slice raised exceptions: {at.exception}"
 
-    # Visit all 4 sections via radio[0] in Dark Mode
-    for tab_label in [
-        "02 \u00b7 Experiment & Novelty",
-        "03 \u00b7 Data Audit & 12 Questions",
-        "04 \u00b7 Bonus Lab & Ask Data",
-    ]:
-        at.radio[0].set_value(tab_label).run()
-        assert not at.exception, f"{tab_label} raised exceptions: {at.exception}"
+    # Visit Sections 02, 03, 04 via nav_btn_1, nav_btn_2, nav_btn_3 in Dark Mode
+    for b_idx in [1, 2, 3]:
+        at.button[b_idx].click().run()
+        assert not at.exception, f"Nav button {b_idx} raised exceptions: {at.exception}"
 
-    # Click Ask-the-Data button inside Section 04 and assert it STAYS on Section 04!
-    at.button[0].click().run()
+    # Click Ask-the-Data first starter button (button[4] after the 4 nav buttons) and assert it STAYS on Section 04!
+    at.button[4].click().run()
     assert not at.exception, f"Ask-the-Data button click raised exceptions: {at.exception}"
-    assert at.radio[0].value == "04 \u00b7 Bonus Lab & Ask Data", "Tab reset after chat click!"
+    assert at.session_state["active_tab"] == "04 \u00b7 Bonus Lab & Ask Data", "Tab reset after chat click!"
 
     # Back to Light Mode & Tab 01 filters
     at.toggle[0].set_value(False).run()
-    at.radio[0].set_value("01 \u00b7 Overview & Unit Economics").run()
+    at.button[0].click().run()
     at.selectbox[0].set_value("All 16 Weeks").run()
     at.selectbox[1].set_value("Night (00:00\u201304:00 IST)").run()
     at.selectbox[2].set_value("control").run()
