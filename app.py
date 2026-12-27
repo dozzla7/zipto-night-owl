@@ -403,9 +403,9 @@ def inject_theme_css(p: dict):
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: 20px;
-            padding: 0.95rem 1.05rem;
-            min-height: 128px;
-            height: 128px;
+            padding: 0.9rem 1.0rem;
+            min-height: 140px;
+            height: 140px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
