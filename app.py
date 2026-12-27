@@ -41,15 +41,16 @@ def get_palette(dark: bool) -> dict:
     if dark:
         return {
             "bg": "#09090B",
-            "surface": "#121215",
-            "surface_alt": "#1A1A1F",
-            "border": "#27272D",
+            "surface": "#131317",
+            "surface_alt": "#1C1C22",
+            "border": "rgba(255, 255, 255, 0.08)",
+            "border_hex": "#26262E",
             "text": "#FAFAFA",
-            "muted": "#A1A1AA",
-            "grid": "#1F1F25",
-            "axis": "#A1A1AA",
-            "neutral": "#FFFFFF",
-            "neutral_soft": "#27272E",
+            "muted": "#9CA3AF",
+            "grid": "rgba(255, 255, 255, 0.06)",
+            "axis": "#9CA3AF",
+            "neutral": "#F4F4F5",
+            "neutral_soft": "#2E2E38",
             "neutral_text": "#FAFAFA",
             "inv_bg": "#FFFFFF",
             "inv_text": "#09090B",
@@ -57,21 +58,21 @@ def get_palette(dark: bool) -> dict:
             "pos_bg": "rgba(74, 222, 128, 0.14)",
             "pos_text": "#4ADE80",
             "neg": "#F87171",
-            "neg_bg": "rgba(248, 113, 113, 0.15)",
+            "neg_bg": "rgba(248, 113, 113, 0.14)",
             "neg_text": "#FCA5A5",
-            "hm_mid": "#222228",
-            "shadow": "0 2px 10px rgba(0, 0, 0, 0.35)",
-            "shadow_hover": "0 10px 26px rgba(0, 0, 0, 0.55)",
+            "shadow": "0 4px 20px rgba(0, 0, 0, 0.35)",
+            "shadow_hover": "0 10px 30px rgba(0, 0, 0, 0.55)",
         }
     return {
-        "bg": "#F4F4F6",
+        "bg": "#F3F4F6",
         "surface": "#FFFFFF",
-        "surface_alt": "#F1F1F4",
-        "border": "#E4E4E7",
+        "surface_alt": "#F4F4F6",
+        "border": "rgba(15, 23, 42, 0.08)",
+        "border_hex": "#E4E4E7",
         "text": "#09090B",
-        "muted": "#71717A",
-        "grid": "#EFEFF2",
-        "axis": "#71717A",
+        "muted": "#6B7280",
+        "grid": "rgba(15, 23, 42, 0.06)",
+        "axis": "#6B7280",
         "neutral": "#18181B",
         "neutral_soft": "#E4E4E7",
         "neutral_text": "#27272A",
@@ -83,9 +84,8 @@ def get_palette(dark: bool) -> dict:
         "neg": "#DC2626",
         "neg_bg": "#FEE2E2",
         "neg_text": "#B91C1C",
-        "hm_mid": "#F4F4F5",
-        "shadow": "0 2px 10px rgba(9, 9, 11, 0.04)",
-        "shadow_hover": "0 10px 24px rgba(9, 9, 11, 0.09)",
+        "shadow": "0 4px 18px rgba(15, 23, 42, 0.04)",
+        "shadow_hover": "0 10px 26px rgba(15, 23, 42, 0.08)",
     }
 
 
@@ -400,16 +400,40 @@ def inject_theme_css(p: dict):
         .delta-neg {{ background: {p['neg_bg']}; color: {p['neg_text']}; }}
         .delta-neu {{ background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }}
         .kpi-sub {{ font-size: 0.73rem; color: var(--muted); line-height: 1.3; }}
-        .note-bento {{
+        .note-inline {{
+            font-size: 0.81rem;
+            color: var(--muted);
+            margin-top: 0.35rem;
+            padding: 0 0.25rem;
+            line-height: 1.45;
+        }}
+        .note-inline b {{ color: var(--text); }}
+        .meter-card {{
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 0.65rem 0.9rem;
-            font-size: 0.81rem;
-            color: var(--text);
-            margin-top: 0.5rem;
-            line-height: 1.42;
+            border-radius: 22px;
+            padding: 1.05rem 1.2rem;
+            box-shadow: {p['shadow']};
+            animation: chartReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
         }}
+        .meter-row {{
+            margin-bottom: 0.92rem;
+        }}
+        .meter-row:last-child {{ margin-bottom: 0.15rem; }}
+        .meter-head {{
+            display: flex; justify-content: space-between; align-items: baseline;
+            margin-bottom: 0.35rem; font-size: 0.85rem;
+        }}
+        .meter-city {{ font-weight: 600; color: var(--text); }}
+        .meter-meta {{ font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }}
+        .meter-segs {{
+            display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px;
+        }}
+        .meter-seg {{
+            height: 10px; border-radius: 999px;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }}
+        .meter-seg:hover {{ transform: scaleY(1.25); }}
         .srm-pill {{
             display: flex;
             align-items: center;
@@ -501,8 +525,8 @@ def style_altair(chart: alt.Chart, p: dict) -> alt.Chart:
             labelColor=p["axis"],
             titleColor=p["axis"],
             gridColor=p["grid"],
-            domainColor=p["border"],
-            tickColor=p["border"],
+            domainColor=p["border_hex"],
+            tickColor=p["border_hex"],
             labelFontSize=11,
             titleFontSize=11,
         )
@@ -971,59 +995,162 @@ if active_tab == TAB_OPTIONS[0]:
             wf_key = f"wf_{dark_mode}_{wf_slice_opt}_{n_orders}_{sel_exp_group}_{'-'.join(sel_cities)}"
             st.vega_lite_chart(wf_spec, use_container_width=True, key=wf_key)
             st.markdown(
-                f'<div class="note-bento"><b>Takeaway:</b> Avg GMV ₹{gmv_o:.2f} − Disc ₹{disc_o:.2f} gives ₹{gm22_o:.2f} goods margin + ₹{fee_o:.2f} fee = <b>₹{net_rev_o:.2f} net rev</b>. After rider &amp; bag, variable margin is <b>₹{net_rev_o - rider_o - pkg_o:+.2f}</b>; store fixed cost (-₹{wf_store_ord:.2f}) leaves <b>₹{cm_o:+.2f}/order</b>.</div>',
+                f'<div class="note-inline"><b>Takeaway:</b> Avg GMV ₹{gmv_o:.2f} − Disc ₹{disc_o:.2f} yields ₹{gm22_o:.2f} goods margin + ₹{fee_o:.2f} fee = <b>₹{net_rev_o:.2f} net rev</b>. Variable margin is <b>₹{net_rev_o - rider_o - pkg_o:+.2f}</b>; store fixed cost (-₹{wf_store_ord:.2f}) leaves <b>₹{cm_o:+.2f}/order</b>.</div>',
                 unsafe_allow_html=True,
             )
 
         with c_right:
-            st.markdown('<div class="step-title">Margin / Order by City × Hour Band</div>', unsafe_allow_html=True)
-            hm_grp = (
-                filtered.groupby(["city", "hour_band"], as_index=False)
+            st.markdown('<div class="step-title">City Profitability &amp; Break-Even</div>', unsafe_allow_html=True)
+            city_view_opt = st.radio(
+                "City view",
+                ["Night vs Day (₹/Order)", "Break-Even Meter", "All Rider Tiers"],
+                horizontal=True,
+                index=0,
+                label_visibility="collapsed",
+                key="city_chart_mode",
+            )
+
+            # Build clean city-level metrics
+            city_night_df = (
+                filtered[filtered["is_night"]]
+                .groupby("city", as_index=False)
                 .agg(orders=("order_id", "count"), var_cm=("cm_variable", "sum"))
             )
             city_sc = store_ctx.groupby("city", as_index=False)["total_store_cost"].sum()
-            hm_grp = hm_grp.merge(city_sc, on="city", how="left")
-            hm_grp["sc_band"] = np.where(hm_grp["hour_band"].str.startswith("00-04"), hm_grp["total_store_cost"], 0.0)
-            hm_grp["cm_per_order"] = (hm_grp["var_cm"] - hm_grp["sc_band"]) / hm_grp["orders"]
-            hm_grp["cm_lbl"] = hm_grp["cm_per_order"].map(lambda v: f"₹{v:+.1f}")
-            short_band = {
-                "00-04 Night (₹58)": "00–04 Night",
-                "04-06 Early AM (₹42)": "04–06 AM",
-                "06-22 Day (₹34)": "06–22 Day",
-                "22-24 Late Eve (₹42)": "22–24 Eve",
-            }
-            hm_grp["Band"] = hm_grp["hour_band"].map(lambda b: short_band.get(b, b))
-            band_order = [b for b in ["00–04 Night", "04–06 AM", "06–22 Day", "22–24 Eve"] if b in hm_grp["Band"].values]
+            city_night_df = city_night_df.merge(city_sc, on="city", how="left").fillna({"total_store_cost": 0.0})
+            city_night_df["Margin"] = (city_night_df["var_cm"] - city_night_df["total_store_cost"]) / city_night_df["orders"]
+            city_night_df["Window"] = "Night (00–04)"
 
-            hover_hm = alt.selection_point(on="pointerover", fields=["city", "Band"], empty=False)
-            hm_base = alt.Chart(hm_grp).encode(
-                x=alt.X("Band:N", sort=band_order, title="Red = Loss · Neutral = Break-Even · Green = Profit", axis=alt.Axis(labelAngle=0, labelOverlap=False, labelLimit=120), scale=alt.Scale(paddingInner=0.14)),
-                y=alt.Y("city:N", sort=["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"], title="", scale=alt.Scale(paddingInner=0.14)),
+            city_day_df = (
+                filtered[~filtered["is_night"]]
+                .groupby("city", as_index=False)
+                .agg(orders=("order_id", "count"), var_cm=("cm_variable", "sum"))
             )
-            hm_rect = hm_base.mark_rect(cornerRadius=9).encode(
-                color=alt.Color(
-                    "cm_per_order:Q",
-                    title="Margin / Order (₹)",
-                    scale=alt.Scale(domainMid=0, domain=[-60, 110], range=[pal["neg"], pal["hm_mid"], pal["pos"]]),
-                    legend=alt.Legend(orient="bottom", direction="horizontal", gradientLength=210),
-                ),
-                opacity=alt.condition(hover_hm, alt.value(1.0), alt.value(0.92)),
-                tooltip=["city", "hour_band", "orders", alt.Tooltip("cm_per_order:Q", format="+.2f", title="Margin / Order (₹)")],
-            ).add_params(hover_hm)
-            hm_text = hm_base.mark_text(fontSize=12, fontWeight="bold").encode(
-                text="cm_lbl:N",
-                color=alt.condition(
-                    "datum.cm_per_order < -18 || datum.cm_per_order > 45",
-                    alt.value("#09090B" if dark_mode else "#FFFFFF"),
-                    alt.value(pal["text"]),
-                ),
-            )
-            hm_key = f"hm_{dark_mode}_{n_orders}_{sel_hour_opt}_{sel_exp_group}"
-            st.altair_chart(style_altair((hm_rect + hm_text).properties(height=340), pal), use_container_width=True, key=hm_key)
-            st.markdown(
-                '<div class="note-bento"><b>Takeaway:</b> Daytime bands (+₹98/order) are green across every city. At night, Bengaluru (-₹1.8) &amp; Mumbai (-₹9.4) are nearly neutral, while Hyderabad (-₹52.1) &amp; Gurugram (-₹50.7) account for 84% of losses.</div>',
-                unsafe_allow_html=True,
-            )
+            city_day_df["Margin"] = city_day_df["var_cm"] / city_day_df["orders"]
+            city_day_df["Window"] = "Day (04–24)"
+
+            if city_view_opt == "Break-Even Meter":
+                # Segmented pill gauge inspired by modern SaaS cards (vs 37.1 orders/store-night Control break-even)
+                post_wks = max(1, len([w for w in sel_weeks if w >= 9]))
+                nights_cnt = post_wks * 7
+                meter_rows_html = []
+                night_only_src = filtered[filtered["is_night"]]
+                for c in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]:
+                    if c not in sel_cities:
+                        continue
+                    sub_c = night_only_src[night_only_src["city"] == c]
+                    n_c = len(sub_c)
+                    n_stores_c = max(1, int(stores_dim[(stores_dim["city"] == c) & (stores_dim["night_enabled_bool"])].shape[0]))
+                    ord_sn = n_c / (n_stores_c * nights_cnt)
+                    be_target = 37.1  # Break-even at ₹25 delivery fee (Control Var CM ₹61.99)
+                    pct_be = min(120.0, 100.0 * ord_sn / be_target)
+                    filled_segs = max(1, min(12, int(round(12 * ord_sn / 50.0)))) if n_c > 0 else 0
+                    seg_color = pal["pos"] if ord_sn >= be_target else (pal["neutral"] if ord_sn >= 32 else pal["neg"])
+                    segs_html = "".join(
+                        f'<div class="meter-seg" style="background:{seg_color if i < filled_segs else pal["neutral_soft"]};opacity:{1.0 if i < filled_segs else 0.55}"></div>'
+                        for i in range(12)
+                    )
+                    status_lbl = f"+{ord_sn - be_target:.1f} vs break-even" if ord_sn >= be_target else f"{ord_sn - be_target:.1f} vs break-even"
+                    meter_rows_html.append(
+                        f'<div class="meter-row">'
+                        f'  <div class="meter-head">'
+                        f'    <span class="meter-city">{c} · {ord_sn:.1f} orders/store-night</span>'
+                        f'    <span class="meter-meta" style="color:{seg_color};font-weight:600">{status_lbl}</span>'
+                        f'  </div>'
+                        f'  <div class="meter-segs">{segs_html}</div>'
+                        f'</div>'
+                    )
+                st.markdown(
+                    f'<div class="meter-card">'
+                    f'<div style="font-size:0.76rem;color:{pal["muted"]};margin-bottom:0.85rem">Target: <b>37.1 orders/store-night</b> to break even at ₹25 fee (Green = clears break-even · Red = below)</div>'
+                    + "".join(meter_rows_html)
+                    + '</div>',
+                    unsafe_allow_html=True,
+                )
+                st.markdown(
+                    '<div class="note-inline"><b>Takeaway:</b> <b>Bengaluru (45.0)</b> &amp; <b>Mumbai (40.1)</b> already clear the 37.1 paid break-even threshold, while <b>Gurugram (23.4)</b> &amp; <b>Hyderabad (22.6)</b> sit at ~61% of break-even density.</div>',
+                    unsafe_allow_html=True,
+                )
+
+            elif city_view_opt == "All Rider Tiers":
+                hb_grp = (
+                    filtered.groupby(["city", "hour_band"], as_index=False)
+                    .agg(orders=("order_id", "count"), var_cm=("cm_variable", "sum"))
+                )
+                hb_grp = hb_grp.merge(city_sc, on="city", how="left").fillna({"total_store_cost": 0.0})
+                hb_grp["sc_band"] = np.where(hb_grp["hour_band"].str.startswith("00-04"), hb_grp["total_store_cost"], 0.0)
+                hb_grp["Margin"] = (hb_grp["var_cm"] - hb_grp["sc_band"]) / hb_grp["orders"]
+                short_band = {
+                    "00-04 Night (₹58)": "00–04 Night (₹58)",
+                    "04-06 Early AM (₹42)": "04–06 AM (₹42)",
+                    "06-22 Day (₹34)": "06–22 Day (₹34)",
+                    "22-24 Late Eve (₹42)": "22–24 Eve (₹42)",
+                }
+                hb_grp["Band"] = hb_grp["hour_band"].map(lambda b: short_band.get(b, b))
+                band_order = [b for b in ["00–04 Night (₹58)", "04–06 AM (₹42)", "06–22 Day (₹34)", "22–24 Eve (₹42)"] if b in hb_grp["Band"].values]
+                tier_base = alt.Chart(hb_grp).encode(
+                    x=alt.X("Band:N", sort=band_order, title="", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+                    y=alt.Y("Margin:Q", title="Margin / Order (₹)", scale=alt.Scale(domain=[-65, 115])),
+                    color=alt.Color("city:N", scale=alt.Scale(domain=["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"], range=[pal["pos"], pal["neutral"], pal["muted"], pal["neg"]]), legend=alt.Legend(orient="bottom", title=None)),
+                    tooltip=["city", "Band", "orders", alt.Tooltip("Margin:Q", format="+.2f")],
+                )
+                tier_line = tier_base.mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=75), strokeWidth=2.5)
+                tier_zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(y="y:Q")
+                st.altair_chart(style_altair((tier_line + tier_zero).properties(height=300), pal), use_container_width=True, key=f"tier_curve_{dark_mode}_{n_orders}")
+                st.markdown(
+                    '<div class="note-inline"><b>Takeaway:</b> All 4 cities earn ~₹90–98/order in daytime bands and diverge sharply only in the <b>00–04 Night</b> band.</div>',
+                    unsafe_allow_html=True,
+                )
+
+            else:
+                # Default: Clean Diverging Horizontal Pill Bars (Night vs Day by City — zero boxy grid!)
+                div_df = pd.concat([city_night_df, city_day_df], ignore_index=True)
+                div_df["zero"] = 0.0
+                div_df["lbl"] = div_df["Margin"].map(lambda v: f"₹{v:+.1f}")
+                city_order = (
+                    city_night_df.sort_values("Margin", ascending=True)["city"].tolist()
+                    if len(city_night_df) > 0
+                    else sorted(sel_cities)
+                )
+                hover_div = alt.selection_point(on="pointerover", fields=["city", "Window"], empty=False)
+                div_base = alt.Chart(div_df)
+                div_bars = div_base.mark_bar(cornerRadius=8, height=18).encode(
+                    y=alt.Y("city:N", sort=city_order, title="", axis=alt.Axis(labelFontWeight="bold")),
+                    x=alt.X("Margin:Q", title="Contribution Margin / Order (₹)", scale=alt.Scale(domain=[-68, 120])),
+                    yOffset=alt.YOffset("Window:N", sort=["Night (00–04)", "Day (04–24)"]),
+                    color=alt.Color(
+                        "Window:N",
+                        sort=["Night (00–04)", "Day (04–24)"],
+                        scale=alt.Scale(domain=["Night (00–04)", "Day (04–24)"], range=[pal["neg"], pal["pos"]]),
+                        legend=alt.Legend(orient="bottom", title=None),
+                    ),
+                    opacity=alt.condition(hover_div, alt.value(1.0), alt.value(0.88)),
+                    tooltip=["city", "Window", "orders", alt.Tooltip("Margin:Q", format="+.2f", title="Margin / Order (₹)")],
+                ).add_params(hover_div)
+                div_txt_pos = div_base.transform_filter("datum.Margin >= 0").mark_text(align="left", dx=5, fontSize=11, fontWeight="bold", color=pal["text"]).encode(
+                    y=alt.Y("city:N", sort=city_order),
+                    yOffset=alt.YOffset("Window:N", sort=["Night (00–04)", "Day (04–24)"]),
+                    x="Margin:Q",
+                    text="lbl:N",
+                )
+                div_txt_neg = div_base.transform_filter("datum.Margin < 0").mark_text(align="right", dx=-5, fontSize=11, fontWeight="bold", color=pal["text"]).encode(
+                    y=alt.Y("city:N", sort=city_order),
+                    yOffset=alt.YOffset("Window:N", sort=["Night (00–04)", "Day (04–24)"]),
+                    x="Margin:Q",
+                    text="lbl:N",
+                )
+                div_zero = div_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(x="zero:Q")
+                div_spec = style_altair((div_bars + div_txt_pos + div_txt_neg + div_zero).properties(height=300), pal).to_dict()
+                div_spec.pop("datasets", None)
+                div_spec["data"] = {"values": div_df.to_dict(orient="records")}
+                for layer in div_spec.get("layer", []):
+                    layer.pop("data", None)
+                div_key = f"div_{dark_mode}_{n_orders}_{sel_hour_opt}_{sel_exp_group}"
+                st.vega_lite_chart(div_spec, use_container_width=True, key=div_key)
+                st.markdown(
+                    '<div class="note-inline"><b>Takeaway:</b> Day orders earn <b>+₹98/order</b> in every city. At night, <b>Hyderabad (-₹52.1)</b> &amp; <b>Gurugram (-₹50.7)</b> drive 84% of losses while <b>Bengaluru (-₹1.8)</b> is nearly break-even.</div>',
+                    unsafe_allow_html=True,
+                )
 
         with st.expander("Methodology & Formula Breakdown (M2 Unit Economics & Refund Sensitivity)"):
             n_ue = ue["overall"]["Night"]
@@ -1262,7 +1389,7 @@ elif active_tab == TAB_OPTIONS[1]:
         )
         st.altair_chart(style_altair(nov_line, pal), use_container_width=True, key=f"ab_nov_{dark_mode}")
         st.markdown(
-            f'<div class="note-bento"><b>Novelty decay:</b> Week 9\'s +36.57% spike faded linearly at <b>{exp_out["weekly_novelty"]["lift_slope_pct_per_week"]:.2f}%/week</b> (p={exp_out["weekly_novelty"]["lift_trend_p_value"]:.4f}) down to <b>-0.03% by Week 16 (p=0.994)</b>.</div>',
+            f'<div class="note-inline"><b>Novelty decay:</b> Week 9\'s +36.57% spike faded linearly at <b>{exp_out["weekly_novelty"]["lift_slope_pct_per_week"]:.2f}%/week</b> (p={exp_out["weekly_novelty"]["lift_trend_p_value"]:.4f}) down to <b>-0.03% by Week 16 (p=0.994)</b>.</div>',
             unsafe_allow_html=True,
         )
 
@@ -1291,7 +1418,7 @@ elif active_tab == TAB_OPTIONS[1]:
         zero_e = cs_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(y="zero:Q")
         st.altair_chart(style_altair((ch_cs + zero_e).properties(height=305), pal), use_container_width=True, key=f"ab_city_{dark_mode}")
         st.markdown(
-            '<div class="note-bento"><b>City split:</b> At the ₹25 delivery fee (control), <b>Bengaluru (+₹7.03/user)</b> and <b>Mumbai (+₹2.80/user)</b> are green; free delivery turns all 4 cities red.</div>',
+            '<div class="note-inline"><b>City split:</b> At the ₹25 delivery fee (control), <b>Bengaluru (+₹7.03/user)</b> and <b>Mumbai (+₹2.80/user)</b> are green; free delivery turns all 4 cities red.</div>',
             unsafe_allow_html=True,
         )
 
@@ -1406,7 +1533,7 @@ else:
         )
         st.altair_chart(style_altair(ch_halo, pal), use_container_width=True, key=f"bonus_halo_{dark_mode}")
         st.markdown(
-            f'<div class="note-bento"><b>Takeaway:</b> DiD = <b>{halo["did_day_orders_diff"]:+.4f} orders/user (p={halo["did_day_orders_p_value"]:.4f})</b>. Night adopters dipped slightly (-0.015) while non-night users grew (+0.038): no daytime habit halo.</div>',
+            f'<div class="note-inline"><b>Takeaway:</b> DiD = <b>{halo["did_day_orders_diff"]:+.4f} orders/user (p={halo["did_day_orders_p_value"]:.4f})</b>. Night adopters dipped slightly (-0.015) while non-night users grew (+0.038): no daytime habit halo.</div>',
             unsafe_allow_html=True,
         )
 
@@ -1458,7 +1585,7 @@ else:
         )
         st.altair_chart(style_altair((band_fc + line_hist + line_fut).properties(height=295), pal), use_container_width=True, key=f"bonus_fc_{dark_mode}")
         st.markdown(
-            f'<div class="note-bento"><b>Takeaway:</b> Best model (<i>14d Level + Day-of-Week</i>, <b>{fc_meta["backtest_14d"][fc_meta["selected_model"]]["mape_pct"]:.2f}%</b> 14d backtest MAPE) forecasts <b>{fc_meta["total_4w_forecast_orders"]:,.0f}</b> night orders over Weeks 17–20 (~3,552/wk).</div>',
+            f'<div class="note-inline"><b>Takeaway:</b> Best model (<i>14d Level + Day-of-Week</i>, <b>{fc_meta["backtest_14d"][fc_meta["selected_model"]]["mape_pct"]:.2f}%</b> 14d backtest MAPE) forecasts <b>{fc_meta["total_4w_forecast_orders"]:,.0f}</b> night orders over Weeks 17–20 (~3,552/wk).</div>',
             unsafe_allow_html=True,
         )
 

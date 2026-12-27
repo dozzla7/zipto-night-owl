@@ -35,11 +35,18 @@ def test_streamlit_app():
     at.toggle[0].set_value(True).run()
     assert not at.exception, f"Dark mode toggle raised exceptions: {at.exception}"
 
-    # Switch Waterfall slice radio[0] in Dark Mode
+    # Switch Waterfall slice radio[0] AND City Profitability view radio[1] in Dark Mode
     at.radio[0].set_value("Day (04\u201324 IST)").run()
     assert not at.exception, f"Day waterfall slice raised exceptions: {at.exception}"
     at.radio[0].set_value("Filtered Slice").run()
     assert not at.exception, f"Filtered waterfall slice raised exceptions: {at.exception}"
+
+    at.radio[1].set_value("Break-Even Meter").run()
+    assert not at.exception, f"Break-Even Meter view raised exceptions: {at.exception}"
+    at.radio[1].set_value("All Rider Tiers").run()
+    assert not at.exception, f"All Rider Tiers view raised exceptions: {at.exception}"
+    at.radio[1].set_value("Night vs Day (\u20b9/Order)").run()
+    assert not at.exception, f"Night vs Day view raised exceptions: {at.exception}"
 
     # Visit Sections 2, 3, 4 via nav_btn_1, nav_btn_2, nav_btn_3 in Dark Mode
     for b_idx in [1, 2, 3]:
