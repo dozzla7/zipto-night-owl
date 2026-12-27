@@ -136,15 +136,51 @@ def inject_theme_css(p: dict):
             color: var(--muted) !important;
             font-size: 0.82rem !important;
         }}
-        /* Rounded Pill Inputs & Selectboxes */
+        /* Rounded Pill Inputs, Selectboxes & Bottom Chat Bar — Cloud & Local Parity */
+        div[data-testid="stSelectbox"] div[data-baseweb="select"] > div,
+        div[data-testid="stMultiSelect"] div[data-baseweb="select"] > div,
         [data-baseweb="select"] > div,
-        [data-baseweb="input"] > div,
-        [data-testid="stChatInput"] textarea {{
+        [data-baseweb="select"] > div > div,
+        [data-baseweb="input"] > div {{
             background-color: var(--surface) !important;
-            border: 1px solid var(--border) !important;
+            border-color: var(--border) !important;
             color: var(--text) !important;
             border-radius: 14px !important;
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }}
+        [data-testid="stBottom"],
+        [data-testid="stBottom"] > div,
+        [data-testid="stBottomBlockContainer"],
+        [data-testid="stChatInput"],
+        [data-testid="stChatInput"] form {{
+            background-color: var(--bg) !important;
+            border-top-color: var(--border) !important;
+        }}
+        [data-testid="stChatInput"] > div {{
+            background-color: var(--surface) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 16px !important;
+        }}
+        [data-testid="stChatInput"] textarea {{
+            background-color: transparent !important;
+            color: var(--text) !important;
+            -webkit-text-fill-color: var(--text) !important;
+        }}
+        [data-testid="stChatInput"] textarea::placeholder {{
+            color: var(--muted) !important;
+            -webkit-text-fill-color: var(--muted) !important;
+            opacity: 1 !important;
+        }}
+        [data-testid="stChatInputSubmitButton"],
+        [data-testid="stChatInput"] button {{
+            background-color: var(--surface-alt) !important;
+            color: var(--text) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 12px !important;
+        }}
+        [data-testid="stChatInput"] button svg {{
+            fill: var(--text) !important;
+            color: var(--text) !important;
         }}
         [data-baseweb="select"] > div:hover {{
             border-color: var(--muted) !important;
@@ -1377,9 +1413,9 @@ elif active_tab == TAB_OPTIONS[1]:
             wk_nov[["week_num", "control_orders_per_user"]].rename(columns={"control_orders_per_user": "Orders_Per_User"}).assign(Group="control (₹25 fee)"),
             wk_nov[["week_num", "treat_orders_per_user"]].rename(columns={"treat_orders_per_user": "Orders_Per_User"}).assign(Group="free_delivery (₹0 fee)"),
         ], ignore_index=True)
-        nov_line = (
+        ch_nov = (
             alt.Chart(wk_long)
-            .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=72), strokeWidth=2.8)
+            .mark_line(interpolate="monotone", point=True, strokeWidth=2.8)
             .encode(
                 x=alt.X("week_num:O", title="Week (Weeks 9–16 Post-Launch)", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
                 y=alt.Y("Orders_Per_User:Q", title="Night Orders / Assigned User", scale=alt.Scale(domain=[0.065, 0.118])),
@@ -1392,7 +1428,7 @@ elif active_tab == TAB_OPTIONS[1]:
             )
             .properties(height=305)
         )
-        st.altair_chart(style_altair(nov_line, pal), use_container_width=True, key=f"ab_nov_{dark_mode}")
+        st.altair_chart(style_altair(ch_nov, pal), use_container_width=True, key=f"ab_nov_{dark_mode}")
         st.markdown(
             f'<div class="note-inline"><b>Novelty decay:</b> Week 9\'s +36.57% spike faded linearly at <b>{exp_out["weekly_novelty"]["lift_slope_pct_per_week"]:.2f}%/week</b> (p={exp_out["weekly_novelty"]["lift_trend_p_value"]:.4f}) down to <b>-0.03% by Week 16 (p=0.994)</b>.</div>',
             unsafe_allow_html=True,
@@ -1576,7 +1612,7 @@ else:
         )
         line_hist = (
             alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Historical")])
-            .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=60), strokeWidth=2.5, color=pal["neutral"])
+            .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=60, color=pal["neutral"], filled=True), strokeWidth=2.5, color=pal["neutral"])
             .encode(
                 x=alt.X("week_num:O", title="Week", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
                 y=alt.Y("Orders:Q", title="Weekly Night Orders", scale=alt.Scale(domain=[2800, 4200])),
@@ -1585,7 +1621,7 @@ else:
         )
         line_fut = (
             alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Forecast")])
-            .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=60), strokeWidth=2.5, strokeDash=[5, 4], color=pal["pos"])
+            .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=60, color=pal["pos"], filled=True), strokeWidth=2.5, strokeDash=[5, 4], color=pal["pos"])
             .encode(x=alt.X("week_num:O"), y="Orders:Q", tooltip=["week_num", alt.Tooltip("Orders:Q", format=",.0f")])
         )
         st.altair_chart(style_altair((band_fc + line_hist + line_fut).properties(height=295), pal), use_container_width=True, key=f"bonus_fc_{dark_mode}")
@@ -1661,7 +1697,7 @@ else:
                     xc, yc, ctype = res["chart"]
                     if xc in df_ans.columns and yc in df_ans.columns:
                         if ctype == "line":
-                            ch_q = alt.Chart(df_ans).mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=60), strokeWidth=2.5, color=pal["neutral"]).encode(
+                            ch_q = alt.Chart(df_ans).mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=60, color=pal["neutral"], filled=True), strokeWidth=2.5, color=pal["neutral"]).encode(
                                 x=alt.X(f"{xc}:O", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
                                 y=f"{yc}:Q",
                                 tooltip=list(df_ans.columns),
