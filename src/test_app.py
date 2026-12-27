@@ -45,7 +45,7 @@ def test_streamlit_app():
     assert not at.exception, f"Break-Even Meter view raised exceptions: {at.exception}"
     at.radio[1].set_value("All Rider Tiers").run()
     assert not at.exception, f"All Rider Tiers view raised exceptions: {at.exception}"
-    at.radio[1].set_value("Night vs Day (\u20b9/Order)").run()
+    at.radio[1].set_value("Night vs Day").run()
     assert not at.exception, f"Night vs Day view raised exceptions: {at.exception}"
 
     # Visit Sections 2, 3, 4 via nav_btn_1, nav_btn_2, nav_btn_3 in Dark Mode

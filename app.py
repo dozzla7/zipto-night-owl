@@ -1003,7 +1003,7 @@ if active_tab == TAB_OPTIONS[0]:
             st.markdown('<div class="step-title">City Profitability &amp; Break-Even</div>', unsafe_allow_html=True)
             city_view_opt = st.radio(
                 "City view",
-                ["Night vs Day (₹/Order)", "Break-Even Meter", "All Rider Tiers"],
+                ["Night vs Day", "Break-Even Meter", "All Rider Tiers"],
                 horizontal=True,
                 index=0,
                 label_visibility="collapsed",
@@ -1116,7 +1116,12 @@ if active_tab == TAB_OPTIONS[0]:
                 div_base = alt.Chart(div_df)
                 div_bars = div_base.mark_bar(cornerRadius=8, height=18).encode(
                     y=alt.Y("city:N", sort=city_order, title="", axis=alt.Axis(labelFontWeight="bold")),
-                    x=alt.X("Margin:Q", title="Contribution Margin / Order (₹)", scale=alt.Scale(domain=[-68, 120])),
+                    x=alt.X(
+                        "Margin:Q",
+                        title="Contribution Margin / Order (₹)",
+                        scale=alt.Scale(domain=[-82, 138]),
+                        axis=alt.Axis(values=[-60, -30, 0, 30, 60, 90, 120]),
+                    ),
                     yOffset=alt.YOffset("Window:N", sort=["Night (00–04)", "Day (04–24)"]),
                     color=alt.Color(
                         "Window:N",
