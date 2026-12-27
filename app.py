@@ -1,8 +1,7 @@
 """
 Zippto Night Owl — Minimalist Executive Analytics Dashboard
-Clean Swiss-grid UI with Light/Dark mode, zero decorative clutter,
-step-by-step progressive disclosure, micro-animations on cards & charts,
-and full M1-M5 + Bonus Lab analytical depth.
+Clean Swiss-grid UI with full Light/Dark mode parity, persistent step navigation,
+zero decorative clutter, micro-animations on cards & charts, and full M1-M5 + Bonus Lab depth.
 """
 import html as html_lib
 import json
@@ -27,25 +26,31 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+TAB_OPTIONS = [
+    "01 · Overview & Unit Economics",
+    "02 · Experiment & Novelty",
+    "03 · Data Audit & 12 Questions",
+    "04 · Bonus Lab & Ask Data",
+]
+
 
 def get_palette(dark: bool) -> dict:
     if dark:
         return {
             "bg": "#0B0F14",
             "surface": "#121821",
-            "surface_alt": "#161E29",
-            "border": "#222C3A",
+            "surface_alt": "#1A222F",
+            "border": "#243040",
             "text": "#F1F5F9",
             "muted": "#94A3B8",
             "grid": "#1E293B",
             "axis": "#94A3B8",
             "accent": "#38BDF8",
-            "accent_soft": "rgba(56, 189, 248, 0.12)",
             "pos": "#10B981",
-            "pos_bg": "rgba(16, 185, 129, 0.13)",
+            "pos_bg": "rgba(16, 185, 129, 0.14)",
             "pos_text": "#34D399",
             "neg": "#F87171",
-            "neg_bg": "rgba(248, 113, 113, 0.14)",
+            "neg_bg": "rgba(248, 113, 113, 0.15)",
             "neg_text": "#FCA5A5",
             "neu_bg": "#1E293B",
             "neu_text": "#CBD5E1",
@@ -53,19 +58,18 @@ def get_palette(dark: bool) -> dict:
             "bar_subtotal": "#E2E8F0",
             "hm_mid": "#1A222D",
             "shadow": "0 1px 3px rgba(0, 0, 0, 0.35)",
-            "shadow_hover": "0 6px 18px rgba(0, 0, 0, 0.45)",
+            "shadow_hover": "0 6px 18px rgba(0, 0, 0, 0.48)",
         }
     return {
         "bg": "#FAFAFA",
         "surface": "#FFFFFF",
-        "surface_alt": "#F4F6F8",
+        "surface_alt": "#F3F4F6",
         "border": "#E5E7EB",
         "text": "#111827",
         "muted": "#6B7280",
         "grid": "#F1F5F9",
         "axis": "#6B7280",
         "accent": "#0F766E",
-        "accent_soft": "rgba(15, 118, 110, 0.08)",
         "pos": "#059669",
         "pos_bg": "#ECFDF5",
         "pos_text": "#065F46",
@@ -111,16 +115,15 @@ def inject_theme_css(p: dict):
         }}
         header[data-testid="stHeader"] {{
             background: transparent !important;
-            height: 2.6rem !important;
+            height: 2.5rem !important;
         }}
         [data-testid="stMainBlockContainer"] {{
-            padding-top: 3.6rem !important;
+            padding-top: 3.5rem !important;
             padding-bottom: 2.5rem !important;
             padding-left: 2.2rem !important;
             padding-right: 2.2rem !important;
             max-width: 100% !important;
         }}
-        /* Typography & Streamlit widget theme sync */
         h1, h2, h3, h4, p, span, label, .stMarkdown, .stCaption {{
             color: var(--text);
         }}
@@ -128,6 +131,7 @@ def inject_theme_css(p: dict):
             color: var(--muted) !important;
             font-size: 0.82rem !important;
         }}
+        /* Selectboxes, Inputs, Popovers, Chevrons — complete Dark & Light parity */
         [data-baseweb="select"] > div,
         [data-baseweb="input"] > div,
         [data-testid="stChatInput"] textarea {{
@@ -135,40 +139,108 @@ def inject_theme_css(p: dict):
             border-color: var(--border) !important;
             color: var(--text) !important;
             border-radius: 8px !important;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            transition: border-color 0.2s ease;
         }}
-        [data-baseweb="select"] span, [data-baseweb="select"] div {{
+        [data-baseweb="select"] span,
+        [data-baseweb="select"] div,
+        [data-baseweb="select"] input {{
             color: var(--text) !important;
         }}
-        [data-baseweb="popover"] ul, [data-baseweb="menu"] {{
+        [data-baseweb="select"] svg {{
+            fill: var(--text) !important;
+            color: var(--text) !important;
+        }}
+        [data-baseweb="tag"] {{
+            background-color: var(--surface-alt) !important;
+            border: 1px solid var(--border) !important;
+        }}
+        [data-baseweb="tag"] span, [data-baseweb="tag"] svg {{
+            color: var(--text) !important;
+            fill: var(--text) !important;
+        }}
+        [data-baseweb="popover"],
+        [data-baseweb="popover"] > div,
+        [data-baseweb="menu"],
+        [data-baseweb="menu"] ul {{
             background-color: var(--surface) !important;
             color: var(--text) !important;
             border: 1px solid var(--border) !important;
         }}
+        [data-baseweb="menu"] li,
+        [role="listbox"] li,
+        [role="option"],
+        [role="option"] * {{
+            background-color: var(--surface) !important;
+            color: var(--text) !important;
+        }}
+        [role="option"]:hover,
+        [role="option"]:hover *,
+        [role="option"][aria-selected="true"],
+        [role="option"][aria-selected="true"] * {{
+            background-color: var(--surface-alt) !important;
+            color: var(--accent) !important;
+        }}
+        /* Expander — fix white-on-white focus/hover in Dark Mode */
         [data-testid="stExpander"] {{
             background-color: var(--surface) !important;
             border: 1px solid var(--border) !important;
             border-radius: 10px !important;
-            margin-top: 0.4rem;
+            margin-top: 0.45rem;
+            overflow: hidden;
         }}
-        [data-testid="stExpander"] summary {{
+        [data-testid="stExpander"] details,
+        [data-testid="stExpander"] summary,
+        [data-testid="stExpander"] summary:focus,
+        [data-testid="stExpander"] summary:active {{
+            background-color: var(--surface) !important;
             color: var(--text) !important;
             font-weight: 600 !important;
         }}
-        .stTabs [data-baseweb="tab-list"] {{
-            gap: 1.2rem;
-            border-bottom: 1px solid var(--border);
-            margin-bottom: 1rem;
+        [data-testid="stExpander"] summary:hover {{
+            background-color: var(--surface-alt) !important;
+            color: var(--text) !important;
         }}
-        .stTabs [data-baseweb="tab"] {{
-            background: transparent !important;
-            color: var(--muted) !important;
+        [data-testid="stExpander"] summary svg {{
+            fill: var(--text) !important;
+            color: var(--text) !important;
+        }}
+        /* Persistent Section Tabs (styled st.radio for zero rerun reset) */
+        .nav-tabs-wrap [data-testid="stRadio"] > div {{
+            flex-direction: row !important;
+            flex-wrap: wrap !important;
+            gap: 0.45rem !important;
+            border-bottom: 1px solid var(--border) !important;
+            padding-bottom: 0.55rem !important;
+            margin-bottom: 0.65rem !important;
+        }}
+        .nav-tabs-wrap [data-testid="stRadio"] label {{
+            background-color: var(--surface) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 8px !important;
+            padding: 0.38rem 0.85rem !important;
+            margin: 0 !important;
+            cursor: pointer !important;
+            transition: background-color 0.18s ease, border-color 0.18s ease;
+        }}
+        .nav-tabs-wrap [data-testid="stRadio"] label:hover {{
+            background-color: var(--surface-alt) !important;
+            border-color: var(--accent) !important;
+        }}
+        .nav-tabs-wrap [data-testid="stRadio"] label:has(input:checked) {{
+            background-color: var(--surface-alt) !important;
+            border-color: var(--accent) !important;
+        }}
+        .nav-tabs-wrap [data-testid="stRadio"] label > div:first-child {{
+            display: none !important;
+        }}
+        .nav-tabs-wrap [data-testid="stRadio"] label p {{
+            font-size: 0.85rem !important;
             font-weight: 600 !important;
-            font-size: 0.9rem !important;
-            padding: 0.55rem 0.2rem !important;
-            transition: color 0.2s ease;
+            color: var(--text) !important;
+            margin: 0 !important;
         }}
-        .stTabs [aria-selected="true"] {{
+        /* Radio & Buttons */
+        [data-testid="stRadio"] label span, [data-testid="stRadio"] p {{
             color: var(--text) !important;
         }}
         .stButton > button {{
@@ -176,52 +248,70 @@ def inject_theme_css(p: dict):
             color: var(--text) !important;
             border: 1px solid var(--border) !important;
             border-radius: 8px !important;
-            font-size: 0.83rem !important;
+            font-size: 0.82rem !important;
             font-weight: 500 !important;
             transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
         }}
         .stButton > button:hover {{
             border-color: var(--accent) !important;
+            background-color: var(--surface-alt) !important;
             transform: translateY(-1px);
         }}
-        /* Chart micro-animations */
+        /* Code blocks & Chat messages in Dark Mode */
+        [data-testid="stCode"], pre, code {{
+            background-color: var(--surface-alt) !important;
+            color: var(--text) !important;
+            border-color: var(--border) !important;
+        }}
+        [data-testid="stChatMessage"] {{
+            background-color: var(--surface) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 10px !important;
+            padding: 0.75rem 1rem !important;
+        }}
+        /* Vega Chart Container + Toolbar Dark Parity + Overflow Clipping Fix */
         [data-testid="stVegaLiteChart"] {{
             animation: chartReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: 12px;
-            padding: 0.75rem 0.85rem 0.4rem 0.85rem;
+            padding: 0.65rem 0.65rem 0.35rem 0.65rem;
             box-shadow: {p['shadow']};
-            transition: box-shadow 0.25s ease, border-color 0.25s ease;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+            transition: box-shadow 0.25s ease;
         }}
         [data-testid="stVegaLiteChart"]:hover {{
             box-shadow: {p['shadow_hover']};
         }}
-        [data-testid="stVegaLiteChart"] svg path,
-        [data-testid="stVegaLiteChart"] svg rect {{
-            transition: opacity 0.2s ease, stroke-width 0.2s ease;
+        [data-testid="stElementToolbar"],
+        [data-testid="stElementToolbar"] > div {{
+            background-color: var(--surface-alt) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 8px !important;
         }}
-        /* Custom minimalist layout classes */
+        [data-testid="stElementToolbar"] button,
+        [data-testid="stElementToolbar"] svg {{
+            color: var(--text) !important;
+            fill: var(--text) !important;
+        }}
+        /* Custom Editorial Typography & Cards */
         .top-title {{
-            font-size: 1.5rem;
+            font-size: 1.48rem;
             font-weight: 700;
             letter-spacing: -0.025em;
             color: var(--text);
             margin: 0;
             line-height: 1.25;
         }}
-        .top-meta {{
-            font-size: 0.84rem;
-            color: var(--muted);
-            margin-top: 3px;
-        }}
+        .top-meta {{ font-size: 0.84rem; color: var(--muted); margin-top: 3px; }}
         .verdict-bar {{
             background: var(--surface);
             border: 1px solid var(--border);
             border-left: 3px solid var(--accent);
             border-radius: 10px;
             padding: 0.75rem 1rem;
-            margin: 0.65rem 0 0.9rem 0;
+            margin: 0.6rem 0 0.85rem 0;
             font-size: 0.88rem;
             line-height: 1.5;
             color: var(--text);
@@ -234,14 +324,9 @@ def inject_theme_css(p: dict):
             text-transform: uppercase;
             letter-spacing: 0.08em;
             color: var(--muted);
-            margin: 0.4rem 0 0.45rem 0;
+            margin: 0.45rem 0 0.45rem 0;
         }}
-        .step-title {{
-            font-size: 1.02rem;
-            font-weight: 600;
-            color: var(--text);
-            margin: 0 0 0.35rem 0;
-        }}
+        .step-title {{ font-size: 1.0rem; font-weight: 600; color: var(--text); margin: 0 0 0.35rem 0; }}
         .kpi-card {{
             background: var(--surface);
             border: 1px solid var(--border);
@@ -262,22 +347,8 @@ def inject_theme_css(p: dict):
         }}
         .kpi-pos {{ border-top: 2.5px solid {p['pos']}; }}
         .kpi-neg {{ border-top: 2.5px solid {p['neg']}; }}
-        .kpi-label {{
-            font-size: 0.7rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--muted);
-            white-space: nowrap;
-        }}
-        .kpi-value {{
-            font-size: 1.32rem;
-            font-weight: 700;
-            color: var(--text);
-            line-height: 1.2;
-            white-space: nowrap;
-            margin: 0.25rem 0;
-        }}
+        .kpi-label {{ font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); white-space: nowrap; }}
+        .kpi-value {{ font-size: 1.32rem; font-weight: 700; color: var(--text); line-height: 1.2; white-space: nowrap; margin: 0.25rem 0; }}
         .kpi-value.pos {{ color: {p['pos']}; }}
         .kpi-value.neg {{ color: {p['neg']}; }}
         .kpi-sub {{ font-size: 0.73rem; color: var(--muted); line-height: 1.3; }}
@@ -323,27 +394,35 @@ def inject_theme_css(p: dict):
         .funnel-step:hover {{ transform: translateY(-2px); border-color: var(--accent); }}
         .funnel-num {{ font-size: 1.05rem; font-weight: 700; color: var(--text); white-space: nowrap; }}
         .funnel-lbl {{ font-size: 0.71rem; font-weight: 500; color: var(--muted); margin-top: 4px; line-height: 1.25; }}
+        .tbl-wrap {{
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface);
+            margin-bottom: 0.85rem;
+        }}
+        .tbl-scroll {{ max-height: 390px; overflow-y: auto; }}
         table.clean-tbl {{
             width: 100%;
             border-collapse: collapse;
             background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            overflow: hidden;
             font-size: 0.84rem;
-            margin-bottom: 0.85rem;
         }}
         table.clean-tbl th {{
+            position: sticky;
+            top: 0;
             background: var(--surface-alt);
             color: var(--muted);
             font-weight: 600;
-            font-size: 0.76rem;
+            font-size: 0.75rem;
             text-transform: uppercase;
             letter-spacing: 0.04em;
             padding: 9px 11px;
             text-align: left;
             border-bottom: 1px solid var(--border);
             white-space: nowrap;
+            z-index: 1;
         }}
         table.clean-tbl td {{
             padding: 8px 11px;
@@ -354,6 +433,7 @@ def inject_theme_css(p: dict):
         }}
         table.clean-tbl tr:hover td {{ background-color: var(--surface-alt); }}
         table.clean-tbl tr:last-child td {{ border-bottom: none; }}
+        .num-cell {{ text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }}
         .pill-pos {{ display: inline-block; background: {p['pos_bg']}; color: {p['pos_text']}; font-weight: 600; font-size: 0.75rem; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }}
         .pill-neg {{ display: inline-block; background: {p['neg_bg']}; color: {p['neg_text']}; font-weight: 600; font-size: 0.75rem; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }}
         .pill-neu {{ display: inline-block; background: {p['neu_bg']}; color: {p['neu_text']}; font-weight: 500; font-size: 0.75rem; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }}
@@ -365,7 +445,8 @@ def inject_theme_css(p: dict):
 
 def style_altair(chart: alt.Chart, p: dict) -> alt.Chart:
     return (
-        chart.configure_view(stroke=None, fill="transparent")
+        chart.properties(autosize=alt.AutoSizeParams(type="fit", contains="padding"))
+        .configure_view(stroke=None, fill="transparent")
         .configure(background="transparent")
         .configure_axis(
             labelColor=p["axis"],
@@ -381,6 +462,54 @@ def style_altair(chart: alt.Chart, p: dict) -> alt.Chart:
             titleColor=p["muted"],
             labelFontSize=11,
         )
+    )
+
+
+def render_html_table(
+    df: pd.DataFrame,
+    pal: dict,
+    formats: dict = None,
+    margin_cols: list = None,
+    right_align_cols: list = None,
+    scrollable: bool = False,
+):
+    formats = formats or {}
+    margin_cols = set(margin_cols or [])
+    right_align_cols = set(right_align_cols or [])
+
+    ths = []
+    for c in df.columns:
+        cls = ' class="num-cell"' if (c in right_align_cols or c in margin_cols) else ""
+        ths.append(f"<th{cls}>{html_lib.escape(str(c))}</th>")
+
+    trs = []
+    for _, row in df.iterrows():
+        tds = []
+        for c in df.columns:
+            val = row[c]
+            style = ""
+            cls = ""
+            if c in margin_cols and pd.notna(val):
+                color = pal["pos"] if float(val) >= 0 else pal["neg"]
+                style = f' style="color:{color};font-weight:700"'
+                cls = ' class="num-cell"'
+            elif c in right_align_cols:
+                cls = ' class="num-cell"'
+
+            if pd.isna(val):
+                txt = "—"
+            elif c in formats:
+                txt = formats[c].format(val)
+            else:
+                txt = str(val)
+            tds.append(f"<td{cls}{style}>{html_lib.escape(txt)}</td>")
+        trs.append("<tr>" + "".join(tds) + "</tr>")
+
+    wrap_cls = "tbl-wrap tbl-scroll" if scrollable else "tbl-wrap"
+    st.markdown(
+        f'<div class="{wrap_cls}"><table class="clean-tbl"><thead><tr>{"".join(ths)}</tr></thead>'
+        f'<tbody>{"".join(trs)}</tbody></table></div>',
+        unsafe_allow_html=True,
     )
 
 
@@ -490,23 +619,35 @@ def compute_store_cost_context(
     return out
 
 
-def format_sql_df(df: pd.DataFrame):
+def sql_df_formats(df: pd.DataFrame):
     fmt_map = {}
+    right_cols = []
+    margin_cols = []
     for col in df.columns:
         cl = col.lower()
         if any(k in cl for k in ["pct", "rate", "lift"]):
             fmt_map[col] = "{:.2f}%"
+            right_cols.append(col)
         elif "orders_per_user" in cl:
             fmt_map[col] = "{:.4f}"
+            right_cols.append(col)
         elif "orders_per_night" in cl:
             fmt_map[col] = "{:.1f}"
-        elif cl in ("orders", "assigned_users", "total_orders", "active_customers"):
+            right_cols.append(col)
+        elif cl in ("orders", "assigned_users", "total_orders", "active_customers", "week_num", "hour_ist"):
             fmt_map[col] = "{:,}"
+            right_cols.append(col)
         elif any(k in cl for k in ["total_full_cm", "net_gmv", "gross_gmv", "refunded_gmv"]):
             fmt_map[col] = "₹{:,.0f}"
+            right_cols.append(col)
+            if "cm" in cl:
+                margin_cols.append(col)
         elif any(k in cl for k in ["gmv", "aov", "discount", "cm", "rev"]):
             fmt_map[col] = "₹{:,.2f}"
-    return df.style.format(fmt_map)
+            right_cols.append(col)
+            if "cm" in cl:
+                margin_cols.append(col)
+    return fmt_map, right_cols, margin_cols
 
 
 orders_df, store_nights_df, stores_dim, forecast_daily, dq_audit, q1_12, ue, exp_out, bonus = load_all_data()
@@ -592,18 +733,21 @@ store_ctx = compute_store_cost_context(
     filtered, store_nights_df, stores_dim, sel_cities, sel_weeks, includes_night, sel_exp_group
 )
 
-# 4 Clean Step-by-Step Tabs (no decorative emojis)
-tab1, tab2, tab3, tab4 = st.tabs([
-    "01 · Overview & Unit Economics",
-    "02 · Experiment & Novelty",
-    "03 · Data Audit & 12 Questions",
-    "04 · Bonus Lab & Ask Data",
-])
+# --- Persistent Step Navigation (stays on active section across reruns & chat clicks) ---
+st.markdown('<div class="nav-tabs-wrap">', unsafe_allow_html=True)
+active_tab = st.radio(
+    "Section",
+    TAB_OPTIONS,
+    horizontal=True,
+    label_visibility="collapsed",
+    key="nav_tabs",
+)
+st.markdown('</div>', unsafe_allow_html=True)
 
 # ==============================================================================
 # TAB 1: OVERVIEW & UNIT ECONOMICS (M5 + M2)
 # ==============================================================================
-with tab1:
+if active_tab == TAB_OPTIONS[0]:
     if len(filtered) == 0:
         st.warning("No delivered orders match the current filters (for example, 04:00–06:00 IST has 0 orders in Zippto's schedule). Try another Hour Band or Timeframe.")
     else:
@@ -661,7 +805,7 @@ with tab1:
         k6.markdown(kpi_html("On-Time %", f"{ontime_pct:.1f}%", ot_sub, delay_ms=225), unsafe_allow_html=True)
 
         st.markdown('<div class="step-header" style="margin-top:1.1rem">Step 2 · Where Margin Comes From &amp; Where It Leaks</div>', unsafe_allow_html=True)
-        c_left, c_right = st.columns([1.08, 1.0])
+        c_left, c_right = st.columns([1.05, 1.0])
 
         with c_left:
             st.markdown('<div class="step-title">Margin Build-Up Waterfall (Per Order)</div>', unsafe_allow_html=True)
@@ -716,7 +860,7 @@ with tab1:
             )
             hover_wf = alt.selection_point(on="pointerover", fields=["Step"], empty=False)
             wf_base = alt.Chart(wf_df)
-            bars = wf_base.mark_bar(cornerRadius=4, size=34).encode(
+            bars = wf_base.mark_bar(cornerRadius=4, size=32).encode(
                 x=alt.X("Step:N", sort=None, title="", axis=alt.Axis(labelAngle=-18, labelOverlap=False, labelLimit=130)),
                 y=alt.Y("y0:Q", title="₹ per Order", scale=alt.Scale(domain=[y_min_val, y_max_val])),
                 y2="y1:Q",
@@ -761,24 +905,24 @@ with tab1:
                 "22-24 Late Eve (₹42)": "22–24 Eve",
             }
             hm_grp["Band"] = hm_grp["hour_band"].map(lambda b: short_band.get(b, b))
-            band_order = ["00–04 Night", "04–06 AM", "06–22 Day", "22–24 Eve"]
+            band_order = [b for b in ["00–04 Night", "04–06 AM", "06–22 Day", "22–24 Eve"] if b in hm_grp["Band"].values]
 
             hover_hm = alt.selection_point(on="pointerover", fields=["city", "Band"], empty=False)
             hm_base = alt.Chart(hm_grp).encode(
-                x=alt.X("Band:N", sort=band_order, title="Rider Tiers: 00–04 (₹58) · 06–22 (₹34) · 22–24 (₹42)", axis=alt.Axis(labelAngle=0, labelOverlap=False, labelLimit=140)),
+                x=alt.X("Band:N", sort=band_order, title="Rider Tiers: 00–04 (₹58) · 06–22 (₹34) · 22–24 (₹42)", axis=alt.Axis(labelAngle=0, labelOverlap=False, labelLimit=120)),
                 y=alt.Y("city:N", sort=["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"], title=""),
             )
-            hm_rect = hm_base.mark_rect(cornerRadius=5, stroke=pal["surface"], strokeWidth=2.5).encode(
+            hm_rect = hm_base.mark_rect(cornerRadius=5, stroke=pal["surface"], strokeWidth=2).encode(
                 color=alt.Color(
                     "cm_per_order:Q",
                     title="Margin / Order (₹)",
                     scale=alt.Scale(domainMid=0, domain=[-60, 110], range=[pal["neg"], pal["hm_mid"], pal["pos"]]),
-                    legend=alt.Legend(orient="bottom", direction="horizontal", gradientLength=230),
+                    legend=alt.Legend(orient="bottom", direction="horizontal", gradientLength=210),
                 ),
                 opacity=alt.condition(hover_hm, alt.value(1.0), alt.value(0.92)),
                 tooltip=["city", "hour_band", "orders", alt.Tooltip("cm_per_order:Q", format="+.2f", title="Margin / Order (₹)")],
             ).add_params(hover_hm)
-            hm_text = hm_base.mark_text(fontSize=12.5, fontWeight="bold").encode(
+            hm_text = hm_base.mark_text(fontSize=12, fontWeight="bold").encode(
                 text="cm_lbl:N",
                 color=alt.condition(
                     "datum.cm_per_order < -18 || datum.cm_per_order > 55",
@@ -802,7 +946,7 @@ with tab1:
                 f"- **Refund Sensitivity on Night Margin:** Cost-sheet standard **₹{n_ue['full_cm_per_order']:.2f}** → 22% refund margin loss **₹{n_ue['full_cm_adj22_per_order']:.2f}** → conservative 100% refund hit **₹{n_ue['full_cm_adj100_per_order']:.2f}**."
             )
 
-        # Step 3: City -> Store Drill-Down
+        # Step 3: City -> Store Drill-Down (100% Theme-consistent HTML tables)
         st.markdown('<div class="step-header" style="margin-top:1.1rem">Step 3 · City &amp; Store Drill-Down</div>', unsafe_allow_html=True)
         store_ord = (
             filtered.groupby(["store_id", "city"], as_index=False)
@@ -854,27 +998,32 @@ with tab1:
             "Total_Store_Cost": "Store Cost (₹)",
         }).sort_values("Margin/Order", ascending=False)
 
-        def color_margin(val):
-            if pd.isna(val):
-                return ""
-            c = pal["pos"] if val >= 0 else pal["neg"]
-            return f"color: {c}; font-weight: 700"
-
-        st.dataframe(
-            city_show.style.format({
+        render_html_table(
+            city_show,
+            pal,
+            formats={
+                "Night Stores": "{:,}",
                 "Orders": "{:,}",
                 "Net GMV (₹)": "₹{:,.0f}",
+                "0-Ord Nights": "{:,}",
                 "Store Cost (₹)": "₹{:,.0f}",
                 "Margin/Order": "₹{:+.2f}",
                 "On-Time %": "{:.1f}%",
-            }).map(color_margin, subset=["Margin/Order"]),
-            use_container_width=True,
-            hide_index=True,
-            height=178,
+            },
+            margin_cols=["Margin/Order"],
+            right_align_cols=["Night Stores", "Orders", "Net GMV (₹)", "0-Ord Nights", "Store Cost (₹)", "On-Time %"],
         )
 
         with st.expander("Expand Store-Level Breakdown (All 28 Stores · Click to Inspect)", expanded=False):
-            drill_city = st.selectbox("Filter Store Table by City", ["All Cities (28 Stores)"] + sel_cities, key="drill_city_sel")
+            sc1, sc2 = st.columns(2)
+            with sc1:
+                drill_city = st.selectbox("Filter by City", ["All Cities (28 Stores)"] + sel_cities, key="drill_city_sel")
+            with sc2:
+                sort_opt = st.selectbox(
+                    "Sort Stores By",
+                    ["City & Store ID", "Margin/Order (Worst First)", "Margin/Order (Best First)", "Orders (High to Low)", "On-Time % (High to Low)"],
+                    key="drill_sort_sel",
+                )
             st_sub = store_tbl if drill_city.startswith("All") else store_tbl[store_tbl["city"] == drill_city]
             if sel_hour_opt.startswith("Night") or sel_hour_opt.startswith("00-04"):
                 st_sub = st_sub[st_sub["night_enabled_bool"] | (st_sub["Orders"] > 0)]
@@ -890,32 +1039,39 @@ with tab1:
                 "zero_order_nights": "0-Ord Nights",
                 "total_store_cost": "Store Cost (₹)",
                 "On_Time_Pct": "On-Time %",
-            }).sort_values(["City", "Store ID"])
+            })
 
-            st.dataframe(
-                st_show.style.format({
+            if sort_opt == "Margin/Order (Worst First)":
+                st_show = st_show.sort_values("Margin/Order", ascending=True)
+            elif sort_opt == "Margin/Order (Best First)":
+                st_show = st_show.sort_values("Margin/Order", ascending=False)
+            elif sort_opt == "Orders (High to Low)":
+                st_show = st_show.sort_values("Orders", ascending=False)
+            elif sort_opt == "On-Time % (High to Low)":
+                st_show = st_show.sort_values("On-Time %", ascending=False)
+            else:
+                st_show = st_show.sort_values(["City", "Store ID"])
+
+            render_html_table(
+                st_show,
+                pal,
+                formats={
                     "Orders": "{:,}",
                     "Net GMV (₹)": "₹{:,.0f}",
+                    "0-Ord Nights": "{:,}",
                     "Store Cost (₹)": "₹{:,.0f}",
                     "Margin/Order": "₹{:+.2f}",
                     "On-Time %": "{:.1f}%",
-                }).map(color_margin, subset=["Margin/Order"]),
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "Store ID": st.column_config.TextColumn(width="small"),
-                    "City": st.column_config.TextColumn(width="small"),
-                    "Night": st.column_config.TextColumn(width="small"),
-                    "Orders": st.column_config.NumberColumn(width="small"),
-                    "0-Ord Nights": st.column_config.NumberColumn(width="small"),
-                    "On-Time %": st.column_config.TextColumn(width="small"),
                 },
+                margin_cols=["Margin/Order"],
+                right_align_cols=["Orders", "Net GMV (₹)", "0-Ord Nights", "Store Cost (₹)", "On-Time %"],
+                scrollable=True,
             )
 
 # ==============================================================================
 # TAB 2: EXPERIMENT & NOVELTY (M4)
 # ==============================================================================
-with tab2:
+elif active_tab == TAB_OPTIONS[1]:
     rand = exp_out["randomization"]
     st.markdown('<div class="step-header">Step 1 · Randomization &amp; Balance Integrity</div>', unsafe_allow_html=True)
     st.markdown(
@@ -932,13 +1088,13 @@ with tab2:
         bal_rows = []
         for k, v in rand["balance_metrics"].items():
             bal_rows.append(
-                f"<tr><td><b>{k}</b></td><td>{v['control_mean']:.4f}</td><td>{v['treatment_mean']:.4f}</td>"
-                f"<td>{v['smd']:+.4f}</td><td>{v['p_value']:.4f}</td></tr>"
+                f"<tr><td><b>{k}</b></td><td class='num-cell'>{v['control_mean']:.4f}</td><td class='num-cell'>{v['treatment_mean']:.4f}</td>"
+                f"<td class='num-cell'>{v['smd']:+.4f}</td><td class='num-cell'>{v['p_value']:.4f}</td></tr>"
             )
         st.markdown(
-            '<table class="clean-tbl"><thead><tr><th>Pre-Launch Metric</th><th>Control</th><th>Free Delivery</th><th>SMD</th><th>p-value</th></tr></thead><tbody>'
+            '<div class="tbl-wrap"><table class="clean-tbl"><thead><tr><th>Pre-Launch Metric</th><th class="num-cell">Control</th><th class="num-cell">Free Delivery</th><th class="num-cell">SMD</th><th class="num-cell">p-value</th></tr></thead><tbody>'
             + "".join(bal_rows)
-            + "</tbody></table>",
+            + "</tbody></table></div>",
             unsafe_allow_html=True,
         )
         cup = bonus["cuped_ols"]
@@ -976,19 +1132,19 @@ with tab2:
         exp_html_rows.append(
             f"<tr>"
             f"<td><b>{html_lib.escape(name)}</b></td>"
-            f"<td>{fmt_s.format(d['control_mean']*mult)}</td>"
-            f"<td>{fmt_s.format(d['treatment_mean']*mult)}</td>"
-            f"<td><b>{lift_disp}</b></td>"
-            f"<td>[{d['ci_95_low']*mult:+.3f}, {d['ci_95_high']*mult:+.3f}]</td>"
-            f"<td>{p:.3e}</td>"
+            f"<td class='num-cell'>{fmt_s.format(d['control_mean']*mult)}</td>"
+            f"<td class='num-cell'>{fmt_s.format(d['treatment_mean']*mult)}</td>"
+            f"<td class='num-cell'><b>{lift_disp}</b></td>"
+            f"<td class='num-cell'>[{d['ci_95_low']*mult:+.3f}, {d['ci_95_high']*mult:+.3f}]</td>"
+            f"<td class='num-cell'>{p:.3e}</td>"
             f"<td>{badge_html}</td>"
             f"</tr>"
         )
     st.markdown(
-        '<table class="clean-tbl"><thead><tr>'
-        '<th>Metric</th><th>Control</th><th>Free Delivery</th><th>% Lift</th>'
-        '<th>95% CI (Diff)</th><th>p-value</th><th>Status</th>'
-        '</tr></thead><tbody>' + "".join(exp_html_rows) + "</tbody></table>",
+        '<div class="tbl-wrap"><table class="clean-tbl"><thead><tr>'
+        '<th>Metric</th><th class="num-cell">Control</th><th class="num-cell">Free Delivery</th><th class="num-cell">% Lift</th>'
+        '<th class="num-cell">95% CI (Diff)</th><th class="num-cell">p-value</th><th>Status</th>'
+        '</tr></thead><tbody>' + "".join(exp_html_rows) + "</tbody></table></div>",
         unsafe_allow_html=True,
     )
 
@@ -1054,7 +1210,7 @@ with tab2:
 # ==============================================================================
 # TAB 3: DATA AUDIT & 12 QUESTIONS (M1 & M3)
 # ==============================================================================
-with tab3:
+elif active_tab == TAB_OPTIONS[2]:
     st.markdown('<div class="step-header">Step 1 · Data Cleaning Reconciliation (M1)</div>', unsafe_allow_html=True)
     f_cols = st.columns(6)
     funnel_items = [
@@ -1078,13 +1234,13 @@ with tab3:
             ("6. Cancelled orders", f"{dq_audit['unique_cancelled_rows_excluded']:,}", "status='CANCELLED', delivered_minutes NULL", "Excluded per 'delivered orders only' definition"),
         ]
         dq_html = "".join(
-            f"<tr><td><b>{i}</b></td><td><b>{r}</b></td><td>{p}</td><td>{fx}</td></tr>"
+            f"<tr><td><b>{i}</b></td><td class='num-cell'><b>{r}</b></td><td>{p}</td><td>{fx}</td></tr>"
             for i, r, p, fx in dq_rows
         )
         st.markdown(
-            '<table class="clean-tbl"><thead><tr><th>Issue</th><th>Raw Rows</th><th>Detection Proof</th><th>Fix Applied</th></tr></thead><tbody>'
+            '<div class="tbl-wrap"><table class="clean-tbl"><thead><tr><th>Issue</th><th class="num-cell">Raw Rows</th><th>Detection Proof</th><th>Fix Applied</th></tr></thead><tbody>'
             + dq_html
-            + "</tbody></table>",
+            + "</tbody></table></div>",
             unsafe_allow_html=True,
         )
 
@@ -1108,21 +1264,23 @@ with tab3:
         for qid, qt, ans in q_summaries
     )
     st.markdown(
-        '<table class="clean-tbl"><thead><tr><th style="width:55px">#</th><th>Question</th><th>Verified Answer</th></tr></thead><tbody>'
+        '<div class="tbl-wrap"><table class="clean-tbl"><thead><tr><th style="width:55px">#</th><th>Question</th><th>Verified Answer</th></tr></thead><tbody>'
         + q_html
-        + "</tbody></table>",
+        + "</tbody></table></div>",
         unsafe_allow_html=True,
     )
 
     with st.expander("Inspect SQLite Query & Raw Output by Question (Q1–Q12)", expanded=False):
         sel_q = st.selectbox("Select Question", list(q1_12.keys()), key="sql_q_sel")
         st.code(q1_12[sel_q]["sql"], language="sql")
-        st.dataframe(pd.DataFrame(q1_12[sel_q]["rows"]), use_container_width=True, hide_index=True)
+        q_df = pd.DataFrame(q1_12[sel_q]["rows"])
+        fm, rc, mc = sql_df_formats(q_df)
+        render_html_table(q_df, pal, formats=fm, right_align_cols=rc, margin_cols=mc)
 
 # ==============================================================================
 # TAB 4: BONUS LAB (+30 PTS) & ASK THE DATA
 # ==============================================================================
-with tab4:
+else:
     st.markdown('<div class="step-header">Step 1 · Daytime Halo Check &amp; 4-Week Night Forecast</div>', unsafe_allow_html=True)
     b_left, b_right = st.columns(2)
 
@@ -1220,23 +1378,31 @@ with tab4:
         col_ex1, col_ex2 = st.columns(2)
         with col_ex1:
             st.markdown("**Daytime Orders Stratified by Pre-Launch Tier**")
-            st.dataframe(
-                pd.DataFrame(halo["stratified_by_pre_tier"]).style.format({
-                    "adopter_post_day_orders": "{:.3f}",
-                    "non_adopter_post_day_orders": "{:.3f}",
-                    "diff": "{:+.3f}",
-                    "p_value": "{:.4f}",
-                }),
-                use_container_width=True,
-                hide_index=True,
+            tier_df = pd.DataFrame(halo["stratified_by_pre_tier"])[[
+                "pre_tier", "adopter_post_day_orders", "non_adopter_post_day_orders", "diff", "p_value"
+            ]].rename(columns={
+                "pre_tier": "Pre-Launch Tier",
+                "adopter_post_day_orders": "Night Adopters",
+                "non_adopter_post_day_orders": "Non-Night",
+                "diff": "Diff",
+                "p_value": "p-value",
+            })
+            render_html_table(
+                tier_df,
+                pal,
+                formats={"Night Adopters": "{:.3f}", "Non-Night": "{:.3f}", "Diff": "{:+.3f}", "p-value": "{:.4f}"},
+                right_align_cols=["Night Adopters", "Non-Night", "Diff", "p-value"],
             )
         with col_ex2:
-            st.markdown("**14-Day Holdout Backtest & City 4-Week Totals**")
-            bt_df = pd.DataFrame([{"Model": k, **v} for k, v in fc_meta["backtest_14d"].items()])
-            st.dataframe(
-                bt_df.style.format({"mae": "{:.2f}", "rmse": "{:.2f}", "mape_pct": "{:.2f}%"}),
-                use_container_width=True,
-                hide_index=True,
+            st.markdown("**14-Day Holdout Backtest**")
+            bt_df = pd.DataFrame([{"Model": k, **v} for k, v in fc_meta["backtest_14d"].items()]).rename(
+                columns={"mae": "MAE", "rmse": "RMSE", "mape_pct": "MAPE %"}
+            )
+            render_html_table(
+                bt_df,
+                pal,
+                formats={"MAE": "{:.2f}", "RMSE": "{:.2f}", "MAPE %": "{:.2f}%"},
+                right_align_cols=["MAE", "RMSE", "MAPE %"],
             )
 
     st.markdown('<div class="step-header" style="margin-top:0.95rem">Step 2 · Ask the Data (Live SQLite Query Assistant)</div>', unsafe_allow_html=True)
@@ -1269,7 +1435,8 @@ with tab4:
                 with st.expander("Executed SQL"):
                     st.code(res["sql"], language="sql")
                 df_ans = res["df"]
-                st.dataframe(format_sql_df(df_ans), use_container_width=True, hide_index=True)
+                fm, rc, mc = sql_df_formats(df_ans)
+                render_html_table(df_ans, pal, formats=fm, right_align_cols=rc, margin_cols=mc)
                 if res.get("chart") and len(df_ans) > 1:
                     xc, yc, ctype = res["chart"]
                     if xc in df_ans.columns and yc in df_ans.columns:

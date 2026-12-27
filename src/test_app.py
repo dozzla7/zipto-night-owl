@@ -1,4 +1,4 @@
-"""Comprehensive functional & theme-toggle tests for SQLite chat and Streamlit app.py."""
+"""Comprehensive functional, Light/Dark theme, and section-navigation tests."""
 import time
 from streamlit.testing.v1 import AppTest
 from src.nl_sql_chat import build_analytics_sqlite_conn, generate_sql_and_answer, STARTER_QUESTIONS
@@ -33,33 +33,36 @@ def test_streamlit_app():
     at.toggle[0].set_value(True).run()
     assert not at.exception, f"Dark mode toggle ON raised exceptions: {at.exception}"
 
-    # Switch Waterfall slice radio in Dark Mode
-    at.radio[0].set_value("Day (04\u201324 IST)").run()
+    # Switch Waterfall slice radio[1] in Dark Mode (radio[0] is section nav)
+    at.radio[1].set_value("Day (04\u201324 IST)").run()
     assert not at.exception, f"Day waterfall slice raised exceptions: {at.exception}"
-    at.radio[0].set_value("Filtered Slice").run()
+    at.radio[1].set_value("Filtered Slice").run()
     assert not at.exception, f"Filtered waterfall slice raised exceptions: {at.exception}"
 
-    # Toggle back to Light Mode and test filters
-    at.toggle[0].set_value(False).run()
-    at.selectbox[0].set_value("All 16 Weeks").run()
-    assert not at.exception, f"All 16 Weeks filter raised exceptions: {at.exception}"
+    # Visit all 4 sections via radio[0] in Dark Mode
+    for tab_label in [
+        "02 \u00b7 Experiment & Novelty",
+        "03 \u00b7 Data Audit & 12 Questions",
+        "04 \u00b7 Bonus Lab & Ask Data",
+    ]:
+        at.radio[0].set_value(tab_label).run()
+        assert not at.exception, f"{tab_label} raised exceptions: {at.exception}"
 
-    at.selectbox[1].set_value("Night (00:00\u201304:00 IST)").run()
-    assert not at.exception, f"Night filter raised exceptions: {at.exception}"
-
-    at.selectbox[2].set_value("control").run()
-    assert not at.exception, f"Control filter raised exceptions: {at.exception}"
-
-    at.selectbox[1].set_value("04-06 Early AM (\u20b942 rider)").run()
-    assert not at.exception, f"Empty hour slice raised exceptions: {at.exception}"
-
-    # Reset and click Ask-the-Data first starter button
-    at.selectbox[1].set_value("All Hours").run()
-    at.selectbox[2].set_value("All").run()
+    # Click Ask-the-Data button inside Section 04 and assert it STAYS on Section 04!
     at.button[0].click().run()
     assert not at.exception, f"Ask-the-Data button click raised exceptions: {at.exception}"
+    assert at.radio[0].value == "04 \u00b7 Bonus Lab & Ask Data", "Tab reset after chat click!"
 
-    print(f"Streamlit AppTest (Light/Dark + 10 interactive states) passed in {time.time() - t0:.2f}s with 0 exceptions!")
+    # Back to Light Mode & Tab 01 filters
+    at.toggle[0].set_value(False).run()
+    at.radio[0].set_value("01 \u00b7 Overview & Unit Economics").run()
+    at.selectbox[0].set_value("All 16 Weeks").run()
+    at.selectbox[1].set_value("Night (00:00\u201304:00 IST)").run()
+    at.selectbox[2].set_value("control").run()
+    at.selectbox[1].set_value("04-06 Early AM (\u20b942 rider)").run()
+    assert not at.exception, f"Filter sequence raised exceptions: {at.exception}"
+
+    print(f"Streamlit AppTest (Light/Dark + all 4 sections + Ask-the-Data persistence) passed in {time.time() - t0:.2f}s with 0 exceptions!")
 
 
 if __name__ == "__main__":
