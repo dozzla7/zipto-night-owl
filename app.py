@@ -1,9 +1,8 @@
 """
-Zippto Night Owl — Executive Analytics Dashboard (M1-M5 + Bonus Lab)
-Clean 4-tab layout with persistent filter bar, full-width responsive cards,
-semantic green/red indicators, zero-clipping tables, arithmetic margin waterfall,
-City x Hour heatmap, City -> Store drill-down, A/B novelty readout, DQ funnel,
-and Ask-the-Data SQLite chat.
+Zippto Night Owl — Minimalist Executive Analytics Dashboard
+Clean Swiss-grid UI with Light/Dark mode, zero decorative clutter,
+step-by-step progressive disclosure, micro-animations on cards & charts,
+and full M1-M5 + Bonus Lab analytical depth.
 """
 import html as html_lib
 import json
@@ -23,100 +22,366 @@ PROC_DIR = Path("data/processed")
 RAW_DIR = Path("1797833337810-zippto_night_owl_v1.1(1)")
 
 st.set_page_config(
-    page_title="Zippto Night Owl · CFO & Growth Readout",
-    page_icon="🦉",
+    page_title="Zippto Night Owl · Profitability & Experiment Readout",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
-st.markdown(
-    """
-    <style>
-    .stApp { background-color: #F8FAFC; color: #0F172A; }
-    [data-testid="stMainBlockContainer"] {
-        padding-top: 4.2rem !important;
-        padding-bottom: 2.2rem;
-        padding-left: 2rem;
-        padding-right: 2rem;
-        max-width: 100%;
+
+def get_palette(dark: bool) -> dict:
+    if dark:
+        return {
+            "bg": "#0B0F14",
+            "surface": "#121821",
+            "surface_alt": "#161E29",
+            "border": "#222C3A",
+            "text": "#F1F5F9",
+            "muted": "#94A3B8",
+            "grid": "#1E293B",
+            "axis": "#94A3B8",
+            "accent": "#38BDF8",
+            "accent_soft": "rgba(56, 189, 248, 0.12)",
+            "pos": "#10B981",
+            "pos_bg": "rgba(16, 185, 129, 0.13)",
+            "pos_text": "#34D399",
+            "neg": "#F87171",
+            "neg_bg": "rgba(248, 113, 113, 0.14)",
+            "neg_text": "#FCA5A5",
+            "neu_bg": "#1E293B",
+            "neu_text": "#CBD5E1",
+            "bar_neutral": "#475569",
+            "bar_subtotal": "#E2E8F0",
+            "hm_mid": "#1A222D",
+            "shadow": "0 1px 3px rgba(0, 0, 0, 0.35)",
+            "shadow_hover": "0 6px 18px rgba(0, 0, 0, 0.45)",
+        }
+    return {
+        "bg": "#FAFAFA",
+        "surface": "#FFFFFF",
+        "surface_alt": "#F4F6F8",
+        "border": "#E5E7EB",
+        "text": "#111827",
+        "muted": "#6B7280",
+        "grid": "#F1F5F9",
+        "axis": "#6B7280",
+        "accent": "#0F766E",
+        "accent_soft": "rgba(15, 118, 110, 0.08)",
+        "pos": "#059669",
+        "pos_bg": "#ECFDF5",
+        "pos_text": "#065F46",
+        "neg": "#DC2626",
+        "neg_bg": "#FEF2F2",
+        "neg_text": "#991B1B",
+        "neu_bg": "#F3F4F6",
+        "neu_text": "#4B5563",
+        "bar_neutral": "#94A3B8",
+        "bar_subtotal": "#1E293B",
+        "hm_mid": "#F8FAFC",
+        "shadow": "0 1px 2px rgba(17, 24, 39, 0.04)",
+        "shadow_hover": "0 6px 16px rgba(17, 24, 39, 0.08)",
     }
-    header[data-testid="stHeader"] {
-        background: rgba(248, 250, 252, 0.9);
-        height: 2.75rem;
-    }
-    .story-grid {
-        display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.65rem;
-        margin-bottom: 0.85rem;
-    }
-    .story-card {
-        background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 9px;
-        padding: 0.55rem 0.75rem; font-size: 0.8rem; line-height: 1.35; color: #334155;
-    }
-    .story-step { font-size: 0.7rem; font-weight: 800; color: #0F766E; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
-    .insight-note {
-        background: #F1F5F9; border-left: 3px solid #0284C7; border-radius: 6px;
-        padding: 0.5rem 0.75rem; font-size: 0.82rem; color: #1E293B;
-        margin-top: 0.35rem; margin-bottom: 0.5rem; line-height: 1.4;
-    }
-    .header-wrap {
-        border-bottom: 1px solid #E2E8F0;
-        padding-bottom: 0.65rem;
-        margin-bottom: 0.8rem;
-    }
-    .app-title { font-size: 1.55rem; font-weight: 800; color: #0F172A; margin: 0; letter-spacing: -0.02em; line-height: 1.25; }
-    .app-sub { font-size: 0.88rem; color: #475569; margin: 3px 0 0 0; }
-    .decision-pill {
-        background: #FFFFFF; border: 1px solid #CBD5E1; border-left: 5px solid #0F766E;
-        border-radius: 10px; padding: 0.7rem 1rem; margin-bottom: 0.85rem;
-        font-size: 0.9rem; line-height: 1.45; color: #1E293B;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    }
-    .kpi-card {
-        background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px;
-        padding: 0.75rem 0.85rem; min-height: 112px;
-        display: flex; flex-direction: column; justify-content: space-between;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    }
-    .kpi-pos { border-top: 3px solid #15803D; background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 45%); }
-    .kpi-neg { border-top: 3px solid #B91C1C; background: linear-gradient(180deg, #FEF2F2 0%, #FFFFFF 45%); }
-    .kpi-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748B; white-space: nowrap; }
-    .kpi-value { font-size: 1.35rem; font-weight: 800; color: #0F172A; line-height: 1.2; white-space: nowrap; margin: 0.25rem 0; }
-    .kpi-value.pos { color: #15803D; }
-    .kpi-value.neg { color: #B91C1C; }
-    .kpi-sub { font-size: 0.74rem; color: #475569; line-height: 1.3; }
-    .srm-pass {
-        background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46;
-        border-radius: 8px; padding: 0.65rem 1rem; font-size: 0.89rem; font-weight: 600;
-        margin-bottom: 0.9rem;
-    }
-    .funnel-step {
-        background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 9px;
-        padding: 0.65rem 0.6rem; text-align: center; min-height: 86px;
-        display: flex; flex-direction: column; justify-content: center;
-    }
-    .funnel-num { font-size: 1.08rem; font-weight: 800; color: #0F172A; white-space: nowrap; }
-    .funnel-lbl { font-size: 0.73rem; font-weight: 600; color: #64748B; margin-top: 4px; line-height: 1.25; }
-    table.clean-tbl {
-        width: 100%; border-collapse: collapse; background: #FFFFFF;
-        border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden;
-        font-size: 0.86rem; margin-bottom: 0.9rem;
-    }
-    table.clean-tbl th {
-        background: #F1F5F9; color: #0F172A; font-weight: 700;
-        padding: 8px 10px; text-align: left; border-bottom: 1px solid #CBD5E1;
-        white-space: nowrap;
-    }
-    table.clean-tbl td {
-        padding: 7px 10px; border-bottom: 1px solid #E2E8F0; color: #1E293B; vertical-align: top;
-    }
-    table.clean-tbl tr:last-child td { border-bottom: none; }
-    .badge-pos { display: inline-block; background: #DCFCE7; color: #166534; font-weight: 700; font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-    .badge-neg { display: inline-block; background: #FEE2E2; color: #991B1B; font-weight: 700; font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-    .badge-neu { display: inline-block; background: #F1F5F9; color: #475569; font-weight: 600; font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+
+
+def inject_theme_css(p: dict):
+    st.markdown(
+        f"""
+        <style>
+        :root {{
+            --bg: {p['bg']};
+            --surface: {p['surface']};
+            --surface-alt: {p['surface_alt']};
+            --border: {p['border']};
+            --text: {p['text']};
+            --muted: {p['muted']};
+            --accent: {p['accent']};
+            --pos: {p['pos']};
+            --neg: {p['neg']};
+        }}
+        @keyframes fadeSlideUp {{
+            from {{ opacity: 0; transform: translateY(8px); }}
+            to   {{ opacity: 1; transform: translateY(0); }}
+        }}
+        @keyframes chartReveal {{
+            from {{ opacity: 0; transform: translateY(6px) scale(0.992); }}
+            to   {{ opacity: 1; transform: translateY(0) scale(1); }}
+        }}
+        .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
+            background-color: var(--bg) !important;
+            color: var(--text) !important;
+        }}
+        header[data-testid="stHeader"] {{
+            background: transparent !important;
+            height: 2.6rem !important;
+        }}
+        [data-testid="stMainBlockContainer"] {{
+            padding-top: 3.6rem !important;
+            padding-bottom: 2.5rem !important;
+            padding-left: 2.2rem !important;
+            padding-right: 2.2rem !important;
+            max-width: 100% !important;
+        }}
+        /* Typography & Streamlit widget theme sync */
+        h1, h2, h3, h4, p, span, label, .stMarkdown, .stCaption {{
+            color: var(--text);
+        }}
+        [data-testid="stCaptionContainer"] p {{
+            color: var(--muted) !important;
+            font-size: 0.82rem !important;
+        }}
+        [data-baseweb="select"] > div,
+        [data-baseweb="input"] > div,
+        [data-testid="stChatInput"] textarea {{
+            background-color: var(--surface) !important;
+            border-color: var(--border) !important;
+            color: var(--text) !important;
+            border-radius: 8px !important;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }}
+        [data-baseweb="select"] span, [data-baseweb="select"] div {{
+            color: var(--text) !important;
+        }}
+        [data-baseweb="popover"] ul, [data-baseweb="menu"] {{
+            background-color: var(--surface) !important;
+            color: var(--text) !important;
+            border: 1px solid var(--border) !important;
+        }}
+        [data-testid="stExpander"] {{
+            background-color: var(--surface) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 10px !important;
+            margin-top: 0.4rem;
+        }}
+        [data-testid="stExpander"] summary {{
+            color: var(--text) !important;
+            font-weight: 600 !important;
+        }}
+        .stTabs [data-baseweb="tab-list"] {{
+            gap: 1.2rem;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 1rem;
+        }}
+        .stTabs [data-baseweb="tab"] {{
+            background: transparent !important;
+            color: var(--muted) !important;
+            font-weight: 600 !important;
+            font-size: 0.9rem !important;
+            padding: 0.55rem 0.2rem !important;
+            transition: color 0.2s ease;
+        }}
+        .stTabs [aria-selected="true"] {{
+            color: var(--text) !important;
+        }}
+        .stButton > button {{
+            background-color: var(--surface) !important;
+            color: var(--text) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 8px !important;
+            font-size: 0.83rem !important;
+            font-weight: 500 !important;
+            transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+        }}
+        .stButton > button:hover {{
+            border-color: var(--accent) !important;
+            transform: translateY(-1px);
+        }}
+        /* Chart micro-animations */
+        [data-testid="stVegaLiteChart"] {{
+            animation: chartReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 0.75rem 0.85rem 0.4rem 0.85rem;
+            box-shadow: {p['shadow']};
+            transition: box-shadow 0.25s ease, border-color 0.25s ease;
+        }}
+        [data-testid="stVegaLiteChart"]:hover {{
+            box-shadow: {p['shadow_hover']};
+        }}
+        [data-testid="stVegaLiteChart"] svg path,
+        [data-testid="stVegaLiteChart"] svg rect {{
+            transition: opacity 0.2s ease, stroke-width 0.2s ease;
+        }}
+        /* Custom minimalist layout classes */
+        .top-title {{
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: var(--text);
+            margin: 0;
+            line-height: 1.25;
+        }}
+        .top-meta {{
+            font-size: 0.84rem;
+            color: var(--muted);
+            margin-top: 3px;
+        }}
+        .verdict-bar {{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent);
+            border-radius: 10px;
+            padding: 0.75rem 1rem;
+            margin: 0.65rem 0 0.9rem 0;
+            font-size: 0.88rem;
+            line-height: 1.5;
+            color: var(--text);
+            box-shadow: {p['shadow']};
+            animation: fadeSlideUp 0.35s ease both;
+        }}
+        .step-header {{
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--muted);
+            margin: 0.4rem 0 0.45rem 0;
+        }}
+        .step-title {{
+            font-size: 1.02rem;
+            font-weight: 600;
+            color: var(--text);
+            margin: 0 0 0.35rem 0;
+        }}
+        .kpi-card {{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            padding: 0.8rem 0.9rem;
+            min-height: 108px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: {p['shadow']};
+            animation: fadeSlideUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }}
+        .kpi-card:hover {{
+            transform: translateY(-2px);
+            box-shadow: {p['shadow_hover']};
+            border-color: var(--accent);
+        }}
+        .kpi-pos {{ border-top: 2.5px solid {p['pos']}; }}
+        .kpi-neg {{ border-top: 2.5px solid {p['neg']}; }}
+        .kpi-label {{
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--muted);
+            white-space: nowrap;
+        }}
+        .kpi-value {{
+            font-size: 1.32rem;
+            font-weight: 700;
+            color: var(--text);
+            line-height: 1.2;
+            white-space: nowrap;
+            margin: 0.25rem 0;
+        }}
+        .kpi-value.pos {{ color: {p['pos']}; }}
+        .kpi-value.neg {{ color: {p['neg']}; }}
+        .kpi-sub {{ font-size: 0.73rem; color: var(--muted); line-height: 1.3; }}
+        .note-strip {{
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.55rem 0.8rem;
+            font-size: 0.81rem;
+            color: var(--text);
+            margin-top: 0.45rem;
+            line-height: 1.42;
+        }}
+        .srm-badge {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            background: {p['pos_bg']};
+            border: 1px solid {p['pos']};
+            color: {p['pos_text']};
+            border-radius: 9px;
+            padding: 0.6rem 0.95rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 0.9rem;
+            animation: fadeSlideUp 0.35s ease both;
+        }}
+        .funnel-step {{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.65rem 0.55rem;
+            text-align: center;
+            min-height: 82px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            box-shadow: {p['shadow']};
+            transition: transform 0.18s ease, border-color 0.18s ease;
+        }}
+        .funnel-step:hover {{ transform: translateY(-2px); border-color: var(--accent); }}
+        .funnel-num {{ font-size: 1.05rem; font-weight: 700; color: var(--text); white-space: nowrap; }}
+        .funnel-lbl {{ font-size: 0.71rem; font-weight: 500; color: var(--muted); margin-top: 4px; line-height: 1.25; }}
+        table.clean-tbl {{
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            font-size: 0.84rem;
+            margin-bottom: 0.85rem;
+        }}
+        table.clean-tbl th {{
+            background: var(--surface-alt);
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 0.76rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 9px 11px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }}
+        table.clean-tbl td {{
+            padding: 8px 11px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text);
+            vertical-align: top;
+            transition: background-color 0.15s ease;
+        }}
+        table.clean-tbl tr:hover td {{ background-color: var(--surface-alt); }}
+        table.clean-tbl tr:last-child td {{ border-bottom: none; }}
+        .pill-pos {{ display: inline-block; background: {p['pos_bg']}; color: {p['pos_text']}; font-weight: 600; font-size: 0.75rem; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }}
+        .pill-neg {{ display: inline-block; background: {p['neg_bg']}; color: {p['neg_text']}; font-weight: 600; font-size: 0.75rem; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }}
+        .pill-neu {{ display: inline-block; background: {p['neu_bg']}; color: {p['neu_text']}; font-weight: 500; font-size: 0.75rem; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def style_altair(chart: alt.Chart, p: dict) -> alt.Chart:
+    return (
+        chart.configure_view(stroke=None, fill="transparent")
+        .configure(background="transparent")
+        .configure_axis(
+            labelColor=p["axis"],
+            titleColor=p["axis"],
+            gridColor=p["grid"],
+            domainColor=p["border"],
+            tickColor=p["border"],
+            labelFontSize=11,
+            titleFontSize=11,
+        )
+        .configure_legend(
+            labelColor=p["text"],
+            titleColor=p["muted"],
+            labelFontSize=11,
+        )
+    )
 
 
 @st.cache_data
@@ -154,7 +419,7 @@ def fmt_inr_compact(val: float) -> str:
     return f"{sign}₹{av:,.0f}"
 
 
-def kpi_html(label: str, value: str, sub: str, tone: str = "neutral") -> str:
+def kpi_html(label: str, value: str, sub: str, tone: str = "neutral", delay_ms: int = 0) -> str:
     card_cls = "kpi-card"
     val_cls = "kpi-value"
     if tone == "pos":
@@ -164,7 +429,7 @@ def kpi_html(label: str, value: str, sub: str, tone: str = "neutral") -> str:
         card_cls += " kpi-neg"
         val_cls += " neg"
     return (
-        f'<div class="{card_cls}">'
+        f'<div class="{card_cls}" style="animation-delay:{delay_ms}ms">'
         f'<div class="kpi-label">{label}</div>'
         f'<div class="{val_cls}">{value}</div>'
         f'<div class="kpi-sub">{sub}</div>'
@@ -181,7 +446,6 @@ def compute_store_cost_context(
     includes_night: bool,
     sel_exp_group: str,
 ):
-    """Compute exact store-level fixed cost and zero-order night counts consistent with filters."""
     post_weeks = sorted([w for w in sel_weeks if w >= 9])
     sn = store_nights_df.copy()
     sn["week_num"] = ((pd.to_datetime(sn["ist_date"]) - pd.Timestamp("2026-08-03")).dt.days // 7) + 1
@@ -227,7 +491,6 @@ def compute_store_cost_context(
 
 
 def format_sql_df(df: pd.DataFrame):
-    """Apply clean currency, comma, and percentage formatting to Ask-the-Data SQL results."""
     fmt_map = {}
     for col in df.columns:
         cl = col.lower()
@@ -248,31 +511,36 @@ def format_sql_df(df: pd.DataFrame):
 
 orders_df, store_nights_df, stores_dim, forecast_daily, dq_audit, q1_12, ue, exp_out, bonus = load_all_data()
 
-# --- Header & Decision Pill ---
+# --- Top Header + Light/Dark Theme Switch ---
+h_left, h_right = st.columns([5.2, 1.0])
+with h_right:
+    dark_mode = st.toggle("Dark Mode", value=False, key="dark_mode_toggle")
+pal = get_palette(dark_mode)
+inject_theme_css(pal)
+
+with h_left:
+    st.markdown(
+        """
+        <div class="top-title">Zippto Night Owl — Profitability &amp; Experiment Readout</div>
+        <div class="top-meta">16-Week Order Audit (3 Aug – 22 Nov 2026) · 316,981 Cleaned Delivered Orders · 42,000 Experiment Users</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
 st.markdown(
     """
-    <div class="header-wrap">
-      <div class="app-title">🦉 Zippto Night Owl · CFO &amp; Growth Readout</div>
-      <div class="app-sub">16-Week Order Audit (3 Aug – 22 Nov 2026) · 316,981 Cleaned Delivered Orders · 42,000 Experiment Users</div>
-    </div>
-    <div class="decision-pill">
-      <b>CFO &amp; Growth Verdict:</b> Night Owl loses <b>-₹21.52/order (-₹6.32 L over 8w)</b> because of <b>₹0 free delivery</b> and <b>low density in Gurugram &amp; Hyderabad</b> — variable unit economics are healthy (<b>+₹48.71/order</b>). <b>Action:</b> End free delivery immediately (its +14.85% lift fades to <b>-0.03% by Week 8</b> with zero daytime halo), keep <b>Bengaluru &amp; Mumbai</b> open at the <b>₹25 fee</b> (already profitable in Control), and pause or hub-consolidate Gurugram &amp; Hyderabad.
-    </div>
-    <div class="story-grid">
-      <div class="story-card"><div class="story-step">01 · Clean Data</div>Audited <b>340,249</b> raw rows → removed 917 test orders &amp; 3,685 duplicates, fixed 102k UTC timestamps, linked 10,005 refunds → <b>316,981</b> clean orders.</div>
-      <div class="story-card"><div class="story-step">02 · Unit Economics</div>Night earns <b>+₹48.71</b> variable margin/order, but <b>₹2,300/store-night</b> fixed cost adds ₹70.23/order → <b>-₹21.52</b> full margin/order.</div>
-      <div class="story-card"><div class="story-step">03 · A/B Experiment</div>Free delivery gave +14.85% orders/user overall, but burned <b>-30.96% variable margin</b> and decayed to <b>0% lift</b> by Week 16.</div>
-      <div class="story-card"><div class="story-step">04 · Business Decision</div>At the ₹25 fee (Control), <b>Bengaluru &amp; Mumbai</b> clear the 37.1 orders/night break-even and turn <b>profitable</b>; pause/hub Gurugram &amp; Hyderabad.</div>
+    <div class="verdict-bar">
+      <b>Executive Summary:</b> Night Owl currently loses <b>-₹21.52/order (-₹6.32 L over 8w)</b>, even though variable margins are healthy (<b>+₹48.71/order</b>). Losses stem from two fixable levers: <b>free night delivery</b> (whose +14.85% lift faded to -0.03% by Week 16 with zero daytime halo) and <b>low store density in Gurugram &amp; Hyderabad</b>. Charging the ₹25 fee keeps <b>Bengaluru &amp; Mumbai profitable</b>; pausing or hub-consolidating Gurugram &amp; Hyderabad eliminates the remaining loss.
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-# --- Persistent Single-Row Global Filter Bar ---
+# --- Persistent 4-Filter Global Bar ---
 f1, f2, f3, f4, f5 = st.columns([1.32, 0.95, 1.05, 1.23, 0.9])
 with f1:
     timeframe = st.selectbox(
-        "1 · Timeframe",
+        "Timeframe",
         ["Post-Launch (Wk 9–16)", "All 16 Weeks", "Pre-Launch (Wk 1–8)"],
         index=0,
     )
@@ -281,21 +549,11 @@ avail_weeks = (
     else (list(range(1, 9)) if timeframe.startswith("Pre") else list(range(1, 17)))
 )
 with f2:
-    sel_weeks_raw = st.multiselect(
-        "2 · Specific Weeks",
-        avail_weeks,
-        default=[],
-        placeholder="All in range",
-    )
+    sel_weeks_raw = st.multiselect("Specific Weeks", avail_weeks, default=[], placeholder="All in range")
     sel_weeks = sel_weeks_raw if sel_weeks_raw else avail_weeks
 with f3:
     all_cities = ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]
-    sel_cities_raw = st.multiselect(
-        "3 · City",
-        all_cities,
-        default=[],
-        placeholder="All 4 Cities",
-    )
+    sel_cities_raw = st.multiselect("City", all_cities, default=[], placeholder="All 4 Cities")
     sel_cities = sel_cities_raw if sel_cities_raw else all_cities
 with f4:
     hour_opts = [
@@ -307,13 +565,9 @@ with f4:
         "06-22 Day (₹34 rider)",
         "22-24 Late Eve (₹42 rider)",
     ]
-    sel_hour_opt = st.selectbox("4 · Hour Band", hour_opts, index=0)
+    sel_hour_opt = st.selectbox("Hour Band", hour_opts, index=0)
 with f5:
-    sel_exp_group = st.selectbox(
-        "5 · Experiment Group",
-        ["All", "free_delivery", "control"],
-        index=0,
-    )
+    sel_exp_group = st.selectbox("Experiment Group", ["All", "free_delivery", "control"], index=0)
 
 # Apply global filters
 mask = orders_df["week_num"].isin(sel_weeks) & orders_df["city"].isin(sel_cities)
@@ -338,20 +592,20 @@ store_ctx = compute_store_cost_context(
     filtered, store_nights_df, stores_dim, sel_cities, sel_weeks, includes_night, sel_exp_group
 )
 
-# 4 Clean Tabs
+# 4 Clean Step-by-Step Tabs (no decorative emojis)
 tab1, tab2, tab3, tab4 = st.tabs([
-    "1 · Executive Overview (M5)",
-    "2 · A/B Experiment Readout (M4)",
-    "3 · Data Quality & 12 Questions (M1 & M3)",
-    "4 · Bonus Lab (+30 pts)",
+    "01 · Overview & Unit Economics",
+    "02 · Experiment & Novelty",
+    "03 · Data Audit & 12 Questions",
+    "04 · Bonus Lab & Ask Data",
 ])
 
 # ==============================================================================
-# TAB 1: EXECUTIVE OVERVIEW (M5)
+# TAB 1: OVERVIEW & UNIT ECONOMICS (M5 + M2)
 # ==============================================================================
 with tab1:
     if len(filtered) == 0:
-        st.warning("No delivered orders match the selected filters (for example, 04:00–06:00 IST has 0 orders in Zippto's schedule). Try another Hour Band or Timeframe.")
+        st.warning("No delivered orders match the current filters (for example, 04:00–06:00 IST has 0 orders in Zippto's schedule). Try another Hour Band or Timeframe.")
     else:
         n_orders = len(filtered)
         gross_gmv = float(filtered["gmv"].sum())
@@ -385,37 +639,36 @@ with tab1:
             cm_sub = f"Night ₹{n_cm_sub:+.2f} vs Day ₹{d_cm_sub:+.2f}"
             ot_sub = f"Night {100*night_sub['on_time'].mean():.1f}% vs Day {100*day_sub['on_time'].mean():.1f}%"
         elif len(night_sub) > 0:
-            ord_sub = "100% Night (00:00–04:00 IST)"
+            ord_sub = "Night window (00:00–04:00 IST)"
             aov_sub = f"Disc ₹{filtered['discount'].mean():.1f} · Fee ₹{filtered['delivery_fee'].mean():.1f}"
             cm_sub = f"Var ₹{total_var_cm/n_orders:+.2f} · Store -₹{total_store_cost/n_orders:.2f}"
             ot_sub = f"{int(filtered['on_time'].sum()):,} within {filtered['promised_minutes'].mean():.0f}m SLA"
         else:
-            ord_sub = "100% Day (04:00–24:00 IST)"
+            ord_sub = "Day window (04:00–24:00 IST)"
             aov_sub = f"Disc ₹{filtered['discount'].mean():.1f} · Fee ₹{filtered['delivery_fee'].mean():.1f}"
             cm_sub = f"Total CM {fmt_inr_compact(total_full_cm)}"
             ot_sub = f"{int(filtered['on_time'].sum()):,} within {filtered['promised_minutes'].mean():.0f}m SLA"
 
-        # Row 1: 6 Mandatory KPI Cards
+        # Step 1: Key Metrics
+        st.markdown('<div class="step-header">Step 1 · Headline Performance</div>', unsafe_allow_html=True)
         k1, k2, k3, k4, k5, k6 = st.columns(6)
-        k1.markdown(kpi_html("Delivered Orders", f"{n_orders:,}", ord_sub), unsafe_allow_html=True)
-        k2.markdown(kpi_html("Net GMV", fmt_inr_compact(net_gmv), f"Gross {fmt_inr_compact(gross_gmv)} · Ref {fmt_inr_compact(refund_gmv)}"), unsafe_allow_html=True)
-        k3.markdown(kpi_html("AOV (GMV)", f"₹{aov:,.2f}", aov_sub), unsafe_allow_html=True)
+        k1.markdown(kpi_html("Delivered Orders", f"{n_orders:,}", ord_sub, delay_ms=0), unsafe_allow_html=True)
+        k2.markdown(kpi_html("Net GMV", fmt_inr_compact(net_gmv), f"Gross {fmt_inr_compact(gross_gmv)} · Ref {fmt_inr_compact(refund_gmv)}", delay_ms=45), unsafe_allow_html=True)
+        k3.markdown(kpi_html("AOV (GMV)", f"₹{aov:,.2f}", aov_sub, delay_ms=90), unsafe_allow_html=True)
         cm_tone = "pos" if cm_per_order >= 0 else "neg"
-        k4.markdown(kpi_html("Margin / Order", f"₹{cm_per_order:+,.2f}", cm_sub, tone=cm_tone), unsafe_allow_html=True)
-        k5.markdown(kpi_html("Night Repeat Rate", night_rep_val, night_rep_sub), unsafe_allow_html=True)
-        k6.markdown(kpi_html("On-Time %", f"{ontime_pct:.1f}%", ot_sub), unsafe_allow_html=True)
+        k4.markdown(kpi_html("Margin / Order", f"₹{cm_per_order:+,.2f}", cm_sub, tone=cm_tone, delay_ms=135), unsafe_allow_html=True)
+        k5.markdown(kpi_html("Night Repeat Rate", night_rep_val, night_rep_sub, delay_ms=180), unsafe_allow_html=True)
+        k6.markdown(kpi_html("On-Time %", f"{ontime_pct:.1f}%", ot_sub, delay_ms=225), unsafe_allow_html=True)
 
-        st.markdown("<div style='height:0.65rem'></div>", unsafe_allow_html=True)
-
-        # Row 2: Margin Build-Up Waterfall + City x Hour Band Heatmap
+        st.markdown('<div class="step-header" style="margin-top:1.1rem">Step 2 · Where Margin Comes From &amp; Where It Leaks</div>', unsafe_allow_html=True)
         c_left, c_right = st.columns([1.08, 1.0])
 
         with c_left:
-            st.markdown("#### Margin Build-Up Waterfall (Per Order)")
+            st.markdown('<div class="step-title">Margin Build-Up Waterfall (Per Order)</div>', unsafe_allow_html=True)
             wf_slice_opt = "Filtered Slice"
             if len(night_sub) > 0 and len(day_sub) > 0:
                 wf_slice_opt = st.radio(
-                    "Waterfall slice:",
+                    "Waterfall slice",
                     ["Night (00–04 IST)", "Day (04–24 IST)", "Filtered Slice"],
                     horizontal=True,
                     index=0,
@@ -440,10 +693,6 @@ with tab1:
             pkg_o = float(wf_src["packaging_cost"].mean())
             cm_o = net_rev_o - rider_o - pkg_o - wf_store_ord
 
-            st.caption(
-                f"Avg GMV **₹{gmv_o:.2f}** − Discount **₹{disc_o:.2f}** → 22% Goods Margin (**₹{gm22_o:.2f}**) + Delivery Fee (**₹{fee_o:.2f}**) = Net Revenue **₹{net_rev_o:.2f}**"
-            )
-
             wf_steps = [
                 ("1. 22% Margin", 0.0, gm22_o, gm22_o, "Positive"),
                 ("2. +Deliv Fee", gm22_o, net_rev_o, fee_o, "Positive"),
@@ -463,37 +712,39 @@ with tab1:
 
             color_scale = alt.Scale(
                 domain=["Subtotal", "Positive", "Cost", "Negative"],
-                range=["#0F766E", "#15803D", "#EF4444", "#B91C1C"],
+                range=[pal["bar_subtotal"], pal["pos"], pal["neg"], pal["neg"]],
             )
+            hover_wf = alt.selection_point(on="pointerover", fields=["Step"], empty=False)
             wf_base = alt.Chart(wf_df)
-            bars = wf_base.mark_bar(cornerRadius=3, size=36).encode(
-                x=alt.X("Step:N", sort=None, title="", axis=alt.Axis(labelAngle=-20, labelOverlap=False, labelLimit=130)),
+            bars = wf_base.mark_bar(cornerRadius=4, size=34).encode(
+                x=alt.X("Step:N", sort=None, title="", axis=alt.Axis(labelAngle=-18, labelOverlap=False, labelLimit=130)),
                 y=alt.Y("y0:Q", title="₹ per Order", scale=alt.Scale(domain=[y_min_val, y_max_val])),
                 y2="y1:Q",
                 color=alt.Color("Type:N", scale=color_scale, legend=None),
+                opacity=alt.condition(hover_wf, alt.value(1.0), alt.value(0.88)),
                 tooltip=["Step", alt.Tooltip("Delta:Q", format="+.2f", title="₹ / Order")],
-            )
-            txt = wf_base.mark_text(dy=-8, fontSize=11, fontWeight="bold", color="#0F172A").encode(
+            ).add_params(hover_wf)
+            txt = wf_base.mark_text(dy=-8, fontSize=11, fontWeight="bold", color=pal["text"]).encode(
                 x=alt.X("Step:N", sort=None),
                 y="y_top:Q",
                 text="Label:N",
             )
-            zero_ln = wf_base.mark_rule(color="#64748B", strokeDash=[3, 3]).encode(y="zero:Q")
-            # Inline single dataset directly into Vega-Lite spec so slice switches never raise Unrecognized data set
-            wf_spec = (bars + txt + zero_ln).properties(height=315).to_dict()
+            zero_ln = wf_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(y="zero:Q")
+            wf_chart = style_altair((bars + txt + zero_ln).properties(height=305), pal)
+            wf_spec = wf_chart.to_dict()
             wf_spec.pop("datasets", None)
             wf_spec["data"] = {"values": wf_df.to_dict(orient="records")}
             for layer in wf_spec.get("layer", []):
                 layer.pop("data", None)
-            wf_key = f"wf_{wf_slice_opt}_{n_orders}_{sel_exp_group}_{'-'.join(sel_cities)}"
+            wf_key = f"wf_{dark_mode}_{wf_slice_opt}_{n_orders}_{sel_exp_group}_{'-'.join(sel_cities)}"
             st.vega_lite_chart(wf_spec, use_container_width=True, key=wf_key)
             st.markdown(
-                '<div class="insight-note"><b>How to explain this chart:</b> Every night order covers rider (₹58) and packaging (₹7) with <b>+₹48.71</b> left over. The <b>-₹21.52</b> loss happens only when the ₹2,300/night store fixed cost is spread across low night volume.</div>',
+                f'<div class="note-strip"><b>Takeaway:</b> Avg GMV ₹{gmv_o:.2f} − Discount ₹{disc_o:.2f} yields ₹{gm22_o:.2f} goods margin (+ ₹{fee_o:.2f} fee = <b>₹{net_rev_o:.2f} net rev</b>). After rider (₹{rider_o:.0f}) and bag (₹{pkg_o:.0f}), variable margin is <b>₹{net_rev_o - rider_o - pkg_o:+.2f}</b>; store fixed cost (-₹{wf_store_ord:.2f}) brings net margin to <b>₹{cm_o:+.2f}/order</b>.</div>',
                 unsafe_allow_html=True,
             )
 
         with c_right:
-            st.markdown("#### Margin / Order by City × Hour Band")
+            st.markdown('<div class="step-title">Margin / Order by City × Hour Band</div>', unsafe_allow_html=True)
             hm_grp = (
                 filtered.groupby(["city", "hour_band"], as_index=False)
                 .agg(orders=("order_id", "count"), var_cm=("cm_variable", "sum"))
@@ -512,32 +763,47 @@ with tab1:
             hm_grp["Band"] = hm_grp["hour_band"].map(lambda b: short_band.get(b, b))
             band_order = ["00–04 Night", "04–06 AM", "06–22 Day", "22–24 Eve"]
 
+            hover_hm = alt.selection_point(on="pointerover", fields=["city", "Band"], empty=False)
             hm_base = alt.Chart(hm_grp).encode(
                 x=alt.X("Band:N", sort=band_order, title="Rider Tiers: 00–04 (₹58) · 06–22 (₹34) · 22–24 (₹42)", axis=alt.Axis(labelAngle=0, labelOverlap=False, labelLimit=140)),
                 y=alt.Y("city:N", sort=["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"], title=""),
             )
-            hm_rect = hm_base.mark_rect(cornerRadius=4, stroke="#FFFFFF", strokeWidth=2).encode(
+            hm_rect = hm_base.mark_rect(cornerRadius=5, stroke=pal["surface"], strokeWidth=2.5).encode(
                 color=alt.Color(
                     "cm_per_order:Q",
                     title="Margin / Order (₹)",
-                    scale=alt.Scale(domainMid=0, domain=[-60, 110], range=["#B91C1C", "#FEF2F2", "#15803D"]),
-                    legend=alt.Legend(orient="bottom", direction="horizontal", gradientLength=240),
+                    scale=alt.Scale(domainMid=0, domain=[-60, 110], range=[pal["neg"], pal["hm_mid"], pal["pos"]]),
+                    legend=alt.Legend(orient="bottom", direction="horizontal", gradientLength=230),
                 ),
+                opacity=alt.condition(hover_hm, alt.value(1.0), alt.value(0.92)),
                 tooltip=["city", "hour_band", "orders", alt.Tooltip("cm_per_order:Q", format="+.2f", title="Margin / Order (₹)")],
-            )
-            hm_text = hm_base.mark_text(fontSize=13, fontWeight="bold").encode(
+            ).add_params(hover_hm)
+            hm_text = hm_base.mark_text(fontSize=12.5, fontWeight="bold").encode(
                 text="cm_lbl:N",
-                color=alt.condition("datum.cm_per_order < -15 || datum.cm_per_order > 60", alt.value("#FFFFFF"), alt.value("#0F172A")),
+                color=alt.condition(
+                    "datum.cm_per_order < -18 || datum.cm_per_order > 55",
+                    alt.value("#FFFFFF"),
+                    alt.value(pal["text"]),
+                ),
             )
-            hm_key = f"hm_{n_orders}_{sel_hour_opt}_{sel_exp_group}"
-            st.altair_chart((hm_rect + hm_text).properties(height=350), use_container_width=True, key=hm_key)
+            hm_key = f"hm_{dark_mode}_{n_orders}_{sel_hour_opt}_{sel_exp_group}"
+            st.altair_chart(style_altair((hm_rect + hm_text).properties(height=345), pal), use_container_width=True, key=hm_key)
             st.markdown(
-                '<div class="insight-note"><b>How to explain this chart:</b> Daytime orders (+₹98/order) strongly subsidize nights across all cities. At night, <b>Bengaluru (-₹1.8)</b> and <b>Mumbai (-₹9.4)</b> are nearly break-even, while <b>Hyderabad (-₹52.1)</b> and <b>Gurugram (-₹50.7)</b> drive 84% of all night losses.</div>',
+                '<div class="note-strip"><b>Takeaway:</b> Day orders (+₹98/order) are profitable across every city. At night, Bengaluru (-₹1.8) and Mumbai (-₹9.4) are near break-even, whereas Hyderabad (-₹52.1) and Gurugram (-₹50.7) generate 84% of losses.</div>',
                 unsafe_allow_html=True,
             )
 
-        # Row 3: City -> Store Drill-Down Table
-        st.markdown("#### City → Store Drill-Down (Zero-Order Nights & Store Fixed Cost Included)")
+        with st.expander("Methodology & Formula Breakdown (M2 Unit Economics & Refund Sensitivity)"):
+            n_ue = ue["overall"]["Night"]
+            d_ue = ue["overall"]["Day"]
+            st.markdown(
+                f"- **Cost Sheet Formula:** `Net Revenue = 22% × (GMV − Discount) + Delivery Fee`, minus rider pay (`₹58` 00–04h / `₹42` 22–24h / `₹34` 06–22h), packaging (`₹7`), and night store cost (`₹2,300` per night-enabled store-night, including zero-order nights).\n"
+                f"- **Post-Launch Totals:** Night (`29,343` orders) = **₹{n_ue['full_cm_per_order']:+.2f}/order** (`₹{n_ue['total_full_cm_inr']:,.0f}` total); Day (`144,383` orders) = **₹{d_ue['full_cm_per_order']:+.2f}/order** (`₹{d_ue['total_full_cm_inr']:,.0f}` total).\n"
+                f"- **Refund Sensitivity on Night Margin:** Cost-sheet standard **₹{n_ue['full_cm_per_order']:.2f}** → 22% refund margin loss **₹{n_ue['full_cm_adj22_per_order']:.2f}** → conservative 100% refund hit **₹{n_ue['full_cm_adj100_per_order']:.2f}**."
+            )
+
+        # Step 3: City -> Store Drill-Down
+        st.markdown('<div class="step-header" style="margin-top:1.1rem">Step 3 · City &amp; Store Drill-Down</div>', unsafe_allow_html=True)
         store_ord = (
             filtered.groupby(["store_id", "city"], as_index=False)
             .agg(
@@ -591,7 +857,8 @@ with tab1:
         def color_margin(val):
             if pd.isna(val):
                 return ""
-            return "color: #15803D; font-weight: 700" if val >= 0 else "color: #B91C1C; font-weight: 700"
+            c = pal["pos"] if val >= 0 else pal["neg"]
+            return f"color: {c}; font-weight: 700"
 
         st.dataframe(
             city_show.style.format({
@@ -603,62 +870,85 @@ with tab1:
             }).map(color_margin, subset=["Margin/Order"]),
             use_container_width=True,
             hide_index=True,
-            height=180,
+            height=178,
         )
 
-        drill_city = st.selectbox("Expand Store-Level Breakdown:", ["All Cities (28 Stores)"] + sel_cities)
-        st_sub = store_tbl if drill_city.startswith("All") else store_tbl[store_tbl["city"] == drill_city]
-        if sel_hour_opt.startswith("Night") or sel_hour_opt.startswith("00-04"):
-            st_sub = st_sub[st_sub["night_enabled_bool"] | (st_sub["Orders"] > 0)]
+        with st.expander("Expand Store-Level Breakdown (All 28 Stores · Click to Inspect)", expanded=False):
+            drill_city = st.selectbox("Filter Store Table by City", ["All Cities (28 Stores)"] + sel_cities, key="drill_city_sel")
+            st_sub = store_tbl if drill_city.startswith("All") else store_tbl[store_tbl["city"] == drill_city]
+            if sel_hour_opt.startswith("Night") or sel_hour_opt.startswith("00-04"):
+                st_sub = st_sub[st_sub["night_enabled_bool"] | (st_sub["Orders"] > 0)]
 
-        st_show = st_sub[[
-            "store_id", "city", "Night Enabled", "Orders", "Net_GMV",
-            "zero_order_nights", "total_store_cost", "Margin/Order", "On_Time_Pct",
-        ]].rename(columns={
-            "store_id": "Store",
-            "city": "City",
-            "Night Enabled": "Night",
-            "Net_GMV": "Net GMV (₹)",
-            "zero_order_nights": "0-Ord Nights",
-            "total_store_cost": "Store Cost (₹)",
-            "On_Time_Pct": "On-Time %",
-        }).sort_values(["City", "Store"])
+            st_show = st_sub[[
+                "store_id", "city", "Night Enabled", "Orders", "Net_GMV",
+                "zero_order_nights", "total_store_cost", "Margin/Order", "On_Time_Pct",
+            ]].rename(columns={
+                "store_id": "Store ID",
+                "city": "City",
+                "Night Enabled": "Night",
+                "Net_GMV": "Net GMV (₹)",
+                "zero_order_nights": "0-Ord Nights",
+                "total_store_cost": "Store Cost (₹)",
+                "On_Time_Pct": "On-Time %",
+            }).sort_values(["City", "Store ID"])
 
-        st.dataframe(
-            st_show.style.format({
-                "Orders": "{:,}",
-                "Net GMV (₹)": "₹{:,.0f}",
-                "Store Cost (₹)": "₹{:,.0f}",
-                "Margin/Order": "₹{:+.2f}",
-                "On-Time %": "{:.1f}%",
-            }).map(color_margin, subset=["Margin/Order"]),
-            use_container_width=True,
-            hide_index=True,
-            column_config={
-                "Store": st.column_config.TextColumn(width="small"),
-                "City": st.column_config.TextColumn(width="small"),
-                "Night": st.column_config.TextColumn(width="small"),
-                "Orders": st.column_config.NumberColumn(width="small"),
-                "0-Ord Nights": st.column_config.NumberColumn(width="small"),
-                "On-Time %": st.column_config.TextColumn(width="small"),
-            },
-        )
+            st.dataframe(
+                st_show.style.format({
+                    "Orders": "{:,}",
+                    "Net GMV (₹)": "₹{:,.0f}",
+                    "Store Cost (₹)": "₹{:,.0f}",
+                    "Margin/Order": "₹{:+.2f}",
+                    "On-Time %": "{:.1f}%",
+                }).map(color_margin, subset=["Margin/Order"]),
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Store ID": st.column_config.TextColumn(width="small"),
+                    "City": st.column_config.TextColumn(width="small"),
+                    "Night": st.column_config.TextColumn(width="small"),
+                    "Orders": st.column_config.NumberColumn(width="small"),
+                    "0-Ord Nights": st.column_config.NumberColumn(width="small"),
+                    "On-Time %": st.column_config.TextColumn(width="small"),
+                },
+            )
 
 # ==============================================================================
-# TAB 2: A/B EXPERIMENT READOUT (M4)
+# TAB 2: EXPERIMENT & NOVELTY (M4)
 # ==============================================================================
 with tab2:
     rand = exp_out["randomization"]
+    st.markdown('<div class="step-header">Step 1 · Randomization &amp; Balance Integrity</div>', unsafe_allow_html=True)
     st.markdown(
         f"""
-        <div class="srm-pass">
-          ✅ Randomization Check: PASSED — {rand['share_free_delivery_pct']:.2f}% free_delivery ({rand['n_free_delivery']:,} users) vs {100-rand['share_free_delivery_pct']:.2f}% control ({rand['n_control']:,} users) · SRM χ² p = {rand['srm_p_value']:.4f} · City Balance p = {rand['city_p_value']:.4f} · CUPED Robustness Confirmed (p = 1.47e-10)
+        <div class="srm-badge">
+          <span>Randomization Passed · {rand['share_free_delivery_pct']:.2f}% free_delivery ({rand['n_free_delivery']:,}) vs {100-rand['share_free_delivery_pct']:.2f}% control ({rand['n_control']:,})</span>
+          <span>SRM p = {rand['srm_p_value']:.4f} · City χ² p = {rand['city_p_value']:.4f} · CUPED Verified</span>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    st.markdown("#### Free Delivery vs. Control Comparison (Post-Launch Weeks 9–16)")
+    with st.expander("Inspect Pre-Launch Covariate Balance & CUPED Adjustment Details"):
+        bal_rows = []
+        for k, v in rand["balance_metrics"].items():
+            bal_rows.append(
+                f"<tr><td><b>{k}</b></td><td>{v['control_mean']:.4f}</td><td>{v['treatment_mean']:.4f}</td>"
+                f"<td>{v['smd']:+.4f}</td><td>{v['p_value']:.4f}</td></tr>"
+            )
+        st.markdown(
+            '<table class="clean-tbl"><thead><tr><th>Pre-Launch Metric</th><th>Control</th><th>Free Delivery</th><th>SMD</th><th>p-value</th></tr></thead><tbody>'
+            + "".join(bal_rows)
+            + "</tbody></table>",
+            unsafe_allow_html=True,
+        )
+        cup = bonus["cuped_ols"]
+        st.caption(
+            f"OLS/CUPED adjustment for pre-orders, pre-active, tenure, and city leaves treatment effects unchanged: "
+            f"night orders/user = {cup['night_orders']['adj_diff']:+.4f} (p={cup['night_orders']['p_value']:.2e}), "
+            f"day orders/user = {cup['day_orders']['adj_diff']:+.4f} (p={cup['day_orders']['p_value']:.4f})."
+        )
+
+    st.markdown('<div class="step-header" style="margin-top:0.85rem">Step 2 · Treatment Effects (Intent-to-Treat, Weeks 9–16)</div>', unsafe_allow_html=True)
     itt = exp_out["itt_metrics"]
     cond = exp_out["conditional_metrics"]
     rows_exp = [
@@ -675,13 +965,13 @@ with tab2:
         p = d["p_value"]
         diff = d["abs_diff"] * mult
         if p >= 0.05:
-            badge_html = '<span class="badge-neu">Not Significant</span>'
+            badge_html = '<span class="pill-neu">Not Significant</span>'
         elif "CM" in name and diff < 0:
-            badge_html = '<span class="badge-neg">Sig. Margin Loss</span>'
+            badge_html = '<span class="pill-neg">Sig. Margin Loss</span>'
         elif diff > 0:
-            badge_html = '<span class="badge-pos">Sig. Lift</span>'
+            badge_html = '<span class="pill-pos">Sig. Lift</span>'
         else:
-            badge_html = '<span class="badge-neg">Sig. Drop</span>'
+            badge_html = '<span class="pill-neg">Sig. Drop</span>'
         lift_disp = "n/a (neg base)" if d["control_mean"] < 0 else f"{d['rel_lift_pct']:+.2f}%"
         exp_html_rows.append(
             f"<tr>"
@@ -697,14 +987,15 @@ with tab2:
     st.markdown(
         '<table class="clean-tbl"><thead><tr>'
         '<th>Metric</th><th>Control</th><th>Free Delivery</th><th>% Lift</th>'
-        '<th>95% CI (Diff)</th><th>p-value</th><th>Significance</th>'
+        '<th>95% CI (Diff)</th><th>p-value</th><th>Status</th>'
         '</tr></thead><tbody>' + "".join(exp_html_rows) + "</tbody></table>",
         unsafe_allow_html=True,
     )
 
-    c_e1, c_e2 = st.columns([1.2, 1.0])
+    st.markdown('<div class="step-header" style="margin-top:0.85rem">Step 3 · Novelty Decay &amp; City Profitability</div>', unsafe_allow_html=True)
+    c_e1, c_e2 = st.columns([1.15, 1.0])
     with c_e1:
-        st.markdown("#### Novelty Effect: Weekly Night Orders / User (Weeks 9–16)")
+        st.markdown('<div class="step-title">Weekly Night Orders / User (Weeks 9–16)</div>', unsafe_allow_html=True)
         wk_nov = pd.DataFrame(exp_out["weekly_novelty"]["rows"])
         wk_long = pd.concat([
             wk_nov[["week_num", "control_orders_per_user"]].rename(columns={"control_orders_per_user": "Orders_Per_User"}).assign(Group="control (₹25 fee)"),
@@ -712,90 +1003,92 @@ with tab2:
         ], ignore_index=True)
         ch_nov = (
             alt.Chart(wk_long)
-            .mark_line(point=True, strokeWidth=2.8)
+            .mark_line(point=alt.OverlayMarkDef(size=65), strokeWidth=2.6)
             .encode(
                 x=alt.X("week_num:O", title="Week (Weeks 9–16 Post-Launch)", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
                 y=alt.Y("Orders_Per_User:Q", title="Night Orders / Assigned User", scale=alt.Scale(domain=[0.06, 0.12])),
                 color=alt.Color(
                     "Group:N",
-                    scale=alt.Scale(domain=["free_delivery (₹0 fee)", "control (₹25 fee)"], range=["#B91C1C", "#0F766E"]),
+                    scale=alt.Scale(domain=["free_delivery (₹0 fee)", "control (₹25 fee)"], range=[pal["neg"], pal["pos"]]),
                     legend=alt.Legend(orient="bottom", title=None),
                 ),
                 tooltip=["week_num", "Group", alt.Tooltip("Orders_Per_User:Q", format=".4f")],
             )
-            .properties(height=320)
+            .properties(height=310)
         )
-        st.altair_chart(ch_nov, use_container_width=True, key="ab_novelty")
+        st.altair_chart(style_altair(ch_nov, pal), use_container_width=True, key=f"ab_nov_{dark_mode}")
         st.markdown(
-            f'<div class="insight-note"><b>Novelty decay takeaway:</b> Free delivery spiked <b>+36.57%</b> in Week 9 (p=5.6e-17) when the feature launched, then decayed at <b>{exp_out["weekly_novelty"]["lift_slope_pct_per_week"]:.2f}%/week</b> down to <b>-0.03% (p=0.994)</b> by Week 16.</div>',
+            f'<div class="note-strip"><b>Novelty decay:</b> Week 9\'s +36.57% spike faded linearly at <b>{exp_out["weekly_novelty"]["lift_slope_pct_per_week"]:.2f}%/week</b> (p={exp_out["weekly_novelty"]["lift_trend_p_value"]:.4f}) down to <b>-0.03% by Week 16 (p=0.994)</b>.</div>',
             unsafe_allow_html=True,
         )
 
     with c_e2:
-        st.markdown("#### City Profit / User: Control vs. Free Delivery")
+        st.markdown('<div class="step-title">Night Full CM / User by City</div>', unsafe_allow_html=True)
         cs_rows = []
         for c in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]:
             d = exp_out["city_subgroups"][c]["night_full_cm"]
             cs_rows.append({"City": c, "Group": "control (₹25 fee)", "Full CM / User (₹)": d["control_mean"], "zero": 0.0})
             cs_rows.append({"City": c, "Group": "free_delivery (₹0 fee)", "Full CM / User (₹)": d["treatment_mean"], "zero": 0.0})
         cs_df = pd.DataFrame(cs_rows)
+        hover_cs = alt.selection_point(on="pointerover", fields=["City", "Group"], empty=False)
         cs_base = alt.Chart(cs_df)
-        ch_cs = cs_base.mark_bar(cornerRadius=3).encode(
+        ch_cs = cs_base.mark_bar(cornerRadius=4).encode(
             x=alt.X("City:N", sort=["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"], title="", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
             y=alt.Y("Full CM / User (₹):Q", title="Night Full CM / Assigned User (₹)"),
             color=alt.Color(
                 "Group:N",
-                scale=alt.Scale(domain=["control (₹25 fee)", "free_delivery (₹0 fee)"], range=["#15803D", "#B91C1C"]),
+                scale=alt.Scale(domain=["control (₹25 fee)", "free_delivery (₹0 fee)"], range=[pal["pos"], pal["neg"]]),
                 legend=alt.Legend(orient="bottom", title=None),
             ),
             xOffset="Group:N",
+            opacity=alt.condition(hover_cs, alt.value(1.0), alt.value(0.88)),
             tooltip=["City", "Group", alt.Tooltip("Full CM / User (₹):Q", format="+.2f")],
-        )
-        zero_e = cs_base.mark_rule(color="#475569", strokeDash=[3, 3]).encode(y="zero:Q")
-        st.altair_chart((ch_cs + zero_e).properties(height=320), use_container_width=True, key="ab_city_profit")
+        ).add_params(hover_cs)
+        zero_e = cs_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(y="zero:Q")
+        st.altair_chart(style_altair((ch_cs + zero_e).properties(height=310), pal), use_container_width=True, key=f"ab_city_{dark_mode}")
         st.markdown(
-            '<div class="insight-note"><b>Profitability takeaway:</b> Removing the ₹25 delivery fee turned profitable Control cohorts in <b>Bengaluru (+₹7.03/user)</b> and <b>Mumbai (+₹2.80/user)</b> negative everywhere.</div>',
+            '<div class="note-strip"><b>City split:</b> At the ₹25 delivery fee (control), <b>Bengaluru (+₹7.03/user)</b> and <b>Mumbai (+₹2.80/user)</b> are already profitable; free delivery turns all 4 cities negative.</div>',
             unsafe_allow_html=True,
         )
 
 # ==============================================================================
-# TAB 3: DATA QUALITY & 12 QUESTIONS (M1 & M3)
+# TAB 3: DATA AUDIT & 12 QUESTIONS (M1 & M3)
 # ==============================================================================
 with tab3:
-    st.markdown("#### M1 · Data Cleaning Funnel (`orders.csv` → Cleaned Delivered Orders)")
+    st.markdown('<div class="step-header">Step 1 · Data Cleaning Reconciliation (M1)</div>', unsafe_allow_html=True)
     f_cols = st.columns(6)
     funnel_items = [
         (f"{dq_audit['raw_total_rows']:,}", "Raw orders.csv"),
         (f"-{dq_audit['test_order_rows_removed']:,}", "Test Orders Removed"),
-        (f"-{dq_audit['nontest_duplicate_rows_removed']:,}", "Non-Test Dups Removed (3,702 raw)"),
+        (f"-{dq_audit['nontest_duplicate_rows_removed']:,}", "Non-Test Dups (3,702 raw)"),
         (f"{dq_audit['raw_utc_rows_legacy_pos']:,}", "UTC → IST (+05:30)"),
-        (f"-{dq_audit['unique_refund_rows_linked_to_parent']:,} / -{dq_audit['unique_cancelled_rows_excluded']:,}", "Refunds Linked / Cancelled"),
+        (f"-{dq_audit['unique_refund_rows_linked_to_parent']:,} / -{dq_audit['unique_cancelled_rows_excluded']:,}", "Refunds / Cancelled"),
         (f"{dq_audit['final_cleaned_delivered_orders']:,}", "Final Clean Delivered"),
     ]
     for col, (num, lbl) in zip(f_cols, funnel_items):
         col.markdown(f'<div class="funnel-step"><div class="funnel-num">{num}</div><div class="funnel-lbl">{lbl}</div></div>', unsafe_allow_html=True)
 
-    st.markdown("<div style='height:0.75rem'></div>", unsafe_allow_html=True)
-    dq_rows = [
-        ("1. Test / QA orders", f"{dq_audit['test_order_rows_removed']:,}", "is_test='True', customer_id='C_TEST_QA', gmv=1.0", "Removed all 917 test rows (17 overlapped duplicates)"),
-        ("2. Mixed UTC vs IST", f"{dq_audit['raw_utc_rows_legacy_pos']:,}", "100% of legacy_pos rows end in 'Z'; caused 3,438 phantom pre-launch night orders", "Converted UTC → IST (+05:30); pre-launch night orders drop to 0"),
-        ("3. City typos & spaces", f"{dq_audit['raw_noncanonical_city_rows']:,}", "9 variants (Bombay, BLR, Hyd, 'bengaluru ', etc.)", "Trimmed & mapped to 4 canonical cities (0 mismatches vs stores)"),
-        ("4. Duplicate order_ids", f"{dq_audit['raw_order_id_duplicates_total']:,}", "1,133 exact + 2,569 differing only in city typo / UTC format", "Normalized city & IST first, verified identical fields, removed 3,685 non-test dups"),
-        ("5. Negative refund rows", f"{dq_audit['unique_refund_rows_linked_to_parent']:,}", "status='REFUNDED', IDs end in '-R'; 1,357 night refunds stamped in day (+6h)", "Stripped '-R' & joined onto parent DELIVERED order"),
-        ("6. Cancelled orders", f"{dq_audit['unique_cancelled_rows_excluded']:,}", "status='CANCELLED', delivered_minutes NULL", "Excluded per 'delivered orders only' definition"),
-    ]
-    dq_html = "".join(
-        f"<tr><td><b>{i}</b></td><td><b>{r}</b></td><td>{p}</td><td>{fx}</td></tr>"
-        for i, r, p, fx in dq_rows
-    )
-    st.markdown(
-        '<table class="clean-tbl"><thead><tr><th>Issue</th><th>Raw Rows</th><th>Detection Proof</th><th>Fix Applied</th></tr></thead><tbody>'
-        + dq_html
-        + "</tbody></table>",
-        unsafe_allow_html=True,
-    )
+    with st.expander("View Issue-by-Issue Audit & Verification Proofs (6 Issues)", expanded=True):
+        dq_rows = [
+            ("1. Test / QA orders", f"{dq_audit['test_order_rows_removed']:,}", "is_test='True', customer_id='C_TEST_QA', gmv=1.0", "Removed all 917 test rows (17 overlapped duplicates)"),
+            ("2. Mixed UTC vs IST", f"{dq_audit['raw_utc_rows_legacy_pos']:,}", "100% of legacy_pos rows end in 'Z'; caused 3,438 phantom pre-launch night orders", "Converted UTC → IST (+05:30); pre-launch night orders drop to 0"),
+            ("3. City typos & spaces", f"{dq_audit['raw_noncanonical_city_rows']:,}", "9 variants (Bombay, BLR, Hyd, 'bengaluru ', etc.)", "Trimmed & mapped to 4 canonical cities (0 mismatches vs stores)"),
+            ("4. Duplicate order_ids", f"{dq_audit['raw_order_id_duplicates_total']:,}", "1,133 exact + 2,569 differing only in city typo / UTC format", "Normalized city & IST first, verified identical fields, removed 3,685 non-test dups"),
+            ("5. Negative refund rows", f"{dq_audit['unique_refund_rows_linked_to_parent']:,}", "status='REFUNDED', IDs end in '-R'; 1,357 night refunds stamped in day (+6h)", "Stripped '-R' & joined onto parent DELIVERED order"),
+            ("6. Cancelled orders", f"{dq_audit['unique_cancelled_rows_excluded']:,}", "status='CANCELLED', delivered_minutes NULL", "Excluded per 'delivered orders only' definition"),
+        ]
+        dq_html = "".join(
+            f"<tr><td><b>{i}</b></td><td><b>{r}</b></td><td>{p}</td><td>{fx}</td></tr>"
+            for i, r, p, fx in dq_rows
+        )
+        st.markdown(
+            '<table class="clean-tbl"><thead><tr><th>Issue</th><th>Raw Rows</th><th>Detection Proof</th><th>Fix Applied</th></tr></thead><tbody>'
+            + dq_html
+            + "</tbody></table>",
+            unsafe_allow_html=True,
+        )
 
-    st.markdown("#### M3 · The 12 Business Questions (All 12 Verified Answers & Reproducible SQL)")
+    st.markdown('<div class="step-header" style="margin-top:0.85rem">Step 2 · The 12 Benchmark Questions (M3 Answer Table &amp; SQL)</div>', unsafe_allow_html=True)
     q_summaries = [
         ("Q1", "Delivered orders after cleaning (16 weeks)", f"{q1_12['Q1']['rows'][0]['delivered_orders_16w']:,}"),
         ("Q2", "Net GMV by city since launch (ranked)", "1. Bengaluru ₹3,21,23,771.74 · 2. Mumbai ₹2,91,64,027.49 · 3. Gurugram ₹1,70,17,372.66 · 4. Hyderabad ₹1,68,15,852.52"),
@@ -821,18 +1114,20 @@ with tab3:
         unsafe_allow_html=True,
     )
 
-    sel_q = st.selectbox("Inspect SQL Query & Raw Output:", list(q1_12.keys()))
-    st.code(q1_12[sel_q]["sql"], language="sql")
-    st.dataframe(pd.DataFrame(q1_12[sel_q]["rows"]), use_container_width=True, hide_index=True)
+    with st.expander("Inspect SQLite Query & Raw Output by Question (Q1–Q12)", expanded=False):
+        sel_q = st.selectbox("Select Question", list(q1_12.keys()), key="sql_q_sel")
+        st.code(q1_12[sel_q]["sql"], language="sql")
+        st.dataframe(pd.DataFrame(q1_12[sel_q]["rows"]), use_container_width=True, hide_index=True)
 
 # ==============================================================================
-# TAB 4: BONUS LAB (+30 POINTS)
+# TAB 4: BONUS LAB (+30 PTS) & ASK THE DATA
 # ==============================================================================
 with tab4:
+    st.markdown('<div class="step-header">Step 1 · Daytime Halo Check &amp; 4-Week Night Forecast</div>', unsafe_allow_html=True)
     b_left, b_right = st.columns(2)
 
     with b_left:
-        st.markdown("#### 1 · Daytime Halo Test (Pre vs. Post Daytime Orders / User)")
+        st.markdown('<div class="step-title">Daytime Halo Test (Pre vs. Post Daytime Orders / User)</div>', unsafe_allow_html=True)
         halo = bonus["halo_analysis"]
         na = halo["naive_and_did"]["night_adopters"]
         nn = halo["naive_and_did"]["non_night_users"]
@@ -843,31 +1138,34 @@ with tab4:
             {"Segment": "Non-Night Users", "Period": "Pre-Launch (Wk 1–8)", "Day Orders / User": nn["pre_day_orders_per_user"]},
             {"Segment": "Non-Night Users", "Period": "Post-Launch (Wk 9–16)", "Day Orders / User": nn["post_day_orders_per_user"]},
         ])
+        hover_h = alt.selection_point(on="pointerover", fields=["Segment", "Period"], empty=False)
         ch_halo = (
             alt.Chart(halo_df)
-            .mark_bar(cornerRadius=3, size=48)
+            .mark_bar(cornerRadius=4, size=48)
             .encode(
                 x=alt.X("Segment:N", sort=["Night Owl Users", "Non-Night Users"], title="", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
                 y=alt.Y("Day Orders / User:Q", scale=alt.Scale(domain=[0, 4.0])),
                 color=alt.Color(
                     "Period:N",
                     sort=period_order,
-                    scale=alt.Scale(domain=period_order, range=["#94A3B8", "#0F766E"]),
+                    scale=alt.Scale(domain=period_order, range=[pal["bar_neutral"], pal["accent"]]),
                     legend=alt.Legend(orient="bottom", title=None),
                 ),
                 xOffset=alt.XOffset("Period:N", sort=period_order),
+                opacity=alt.condition(hover_h, alt.value(1.0), alt.value(0.88)),
                 tooltip=["Segment", "Period", alt.Tooltip("Day Orders / User:Q", format=".3f")],
             )
-            .properties(height=305)
+            .add_params(hover_h)
+            .properties(height=295)
         )
-        st.altair_chart(ch_halo, use_container_width=True, key="bonus_halo")
-        st.caption(
-            f"**Difference-in-Differences = {halo['did_day_orders_diff']:+.4f} orders/user (p = {halo['did_day_orders_p_value']:.4f})**. "
-            "Night adopters (n=8,968) dipped slightly (-0.015) while non-night users (n=33,032) grew (+0.038): no daytime habit halo."
+        st.altair_chart(style_altair(ch_halo, pal), use_container_width=True, key=f"bonus_halo_{dark_mode}")
+        st.markdown(
+            f'<div class="note-strip"><b>Takeaway:</b> DiD = <b>{halo["did_day_orders_diff"]:+.4f} orders/user (p={halo["did_day_orders_p_value"]:.4f})</b>. Night adopters dipped slightly (-0.015) while non-night users grew (+0.038): no daytime habit halo.</div>',
+            unsafe_allow_html=True,
         )
 
     with b_right:
-        st.markdown("#### 2 · 4-Week Night Demand Forecast (Weeks 17–20)")
+        st.markdown('<div class="step-title">4-Week Night Demand Forecast (Weeks 17–20)</div>', unsafe_allow_html=True)
         fc_meta = bonus["forecast_4w"]
         hist_wk = (
             orders_df[orders_df["since_launch"] & orders_df["is_night"]]
@@ -895,12 +1193,12 @@ with tab4:
 
         band_fc = (
             alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Forecast")])
-            .mark_area(opacity=0.22, color="#0284C7")
+            .mark_area(opacity=0.18, color=pal["accent"])
             .encode(x=alt.X("week_num:O", title="Week"), y="CI_Low:Q", y2="CI_High:Q")
         )
         line_hist = (
             alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Historical")])
-            .mark_line(point=True, strokeWidth=2.6, color="#0F766E")
+            .mark_line(point=alt.OverlayMarkDef(size=60), strokeWidth=2.5, color=pal["pos"])
             .encode(
                 x=alt.X("week_num:O", title="Week", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
                 y=alt.Y("Orders:Q", title="Weekly Night Orders", scale=alt.Scale(domain=[2800, 4200])),
@@ -909,16 +1207,39 @@ with tab4:
         )
         line_fut = (
             alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Forecast")])
-            .mark_line(point=True, strokeWidth=2.6, strokeDash=[6, 4], color="#0284C7")
+            .mark_line(point=alt.OverlayMarkDef(size=60), strokeWidth=2.5, strokeDash=[5, 4], color=pal["accent"])
             .encode(x=alt.X("week_num:O"), y="Orders:Q", tooltip=["week_num", alt.Tooltip("Orders:Q", format=",.0f")])
         )
-        st.altair_chart((band_fc + line_hist + line_fut).properties(height=305), use_container_width=True, key="bonus_forecast")
-        st.caption(
-            f"Selected model: **Recent 14d Level + Day-of-Week** (14d backtest MAPE = **{fc_meta['backtest_14d'][fc_meta['selected_model']]['mape_pct']:.2f}%**). "
-            f"Forecast: **{fc_meta['total_4w_forecast_orders']:,.0f} orders** over Weeks 17–20 (~3,552/wk)."
+        st.altair_chart(style_altair((band_fc + line_hist + line_fut).properties(height=295), pal), use_container_width=True, key=f"bonus_fc_{dark_mode}")
+        st.markdown(
+            f'<div class="note-strip"><b>Takeaway:</b> Best model (<i>14d Level + Day-of-Week</i>, <b>{fc_meta["backtest_14d"][fc_meta["selected_model"]]["mape_pct"]:.2f}%</b> 14d backtest MAPE) forecasts <b>{fc_meta["total_4w_forecast_orders"]:,.0f}</b> night orders over Weeks 17–20 (~3,552/wk).</div>',
+            unsafe_allow_html=True,
         )
 
-    st.markdown("#### 3 · \"Ask the Data\" Chat (Live SQLite over Cleaned Orders)")
+    with st.expander("View Halo Tier Stratification & Forecast Backtest Comparison"):
+        col_ex1, col_ex2 = st.columns(2)
+        with col_ex1:
+            st.markdown("**Daytime Orders Stratified by Pre-Launch Tier**")
+            st.dataframe(
+                pd.DataFrame(halo["stratified_by_pre_tier"]).style.format({
+                    "adopter_post_day_orders": "{:.3f}",
+                    "non_adopter_post_day_orders": "{:.3f}",
+                    "diff": "{:+.3f}",
+                    "p_value": "{:.4f}",
+                }),
+                use_container_width=True,
+                hide_index=True,
+            )
+        with col_ex2:
+            st.markdown("**14-Day Holdout Backtest & City 4-Week Totals**")
+            bt_df = pd.DataFrame([{"Model": k, **v} for k, v in fc_meta["backtest_14d"].items()])
+            st.dataframe(
+                bt_df.style.format({"mae": "{:.2f}", "rmse": "{:.2f}", "mape_pct": "{:.2f}%"}),
+                use_container_width=True,
+                hide_index=True,
+            )
+
+    st.markdown('<div class="step-header" style="margin-top:0.95rem">Step 2 · Ask the Data (Live SQLite Query Assistant)</div>', unsafe_allow_html=True)
     if "chat_history" not in st.session_state:
         st.session_state.chat_history = []
 
@@ -928,7 +1249,7 @@ with tab4:
         if p_cols[idx % 3].button(q_text, key=f"qbtn_{idx}", use_container_width=True):
             clicked = q_text
 
-    user_q = st.chat_input("Ask e.g. 'Which city had the highest refund rate at night?' or write a SELECT SQL query...")
+    user_q = st.chat_input("Ask a question (e.g. 'Which city had the highest refund rate at night?') or write a SELECT SQL query...")
     active_q = clicked or user_q
 
     if active_q:
@@ -953,16 +1274,16 @@ with tab4:
                     xc, yc, ctype = res["chart"]
                     if xc in df_ans.columns and yc in df_ans.columns:
                         if ctype == "line":
-                            ch_q = alt.Chart(df_ans).mark_line(point=True, color="#0F766E").encode(
+                            ch_q = alt.Chart(df_ans).mark_line(point=alt.OverlayMarkDef(size=60), strokeWidth=2.4, color=pal["accent"]).encode(
                                 x=alt.X(f"{xc}:O", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
                                 y=f"{yc}:Q",
                                 tooltip=list(df_ans.columns),
                             )
                         else:
                             sort_arg = alt.EncodingSortField(field=yc, order="descending") if xc in ("city", "store_id", "promo_code") else None
-                            ch_q = alt.Chart(df_ans).mark_bar(color="#0F766E", cornerRadius=3).encode(
+                            ch_q = alt.Chart(df_ans).mark_bar(color=pal["accent"], cornerRadius=4).encode(
                                 x=alt.X(f"{xc}:N", sort=sort_arg, axis=alt.Axis(labelAngle=0, labelOverlap=False)),
                                 y=f"{yc}:Q",
                                 tooltip=list(df_ans.columns),
                             )
-                        st.altair_chart(ch_q.properties(height=230), use_container_width=True, key=f"chat_chart_{c_idx}")
+                        st.altair_chart(style_altair(ch_q.properties(height=225), pal), use_container_width=True, key=f"chat_ch_{dark_mode}_{c_idx}")
