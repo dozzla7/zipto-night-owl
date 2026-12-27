@@ -397,12 +397,14 @@ def inject_theme_css(p: dict):
             overflow: hidden;
             margin-bottom: 0.85rem;
         }}
-        .d15-card-pad {{
-            background: var(--surface);
-            border: 1px solid var(--border-hex);
-            border-radius: 10px;
-            padding: 1rem 1.2rem;
-            margin-bottom: 0.85rem;
+        .d15-card-pad,
+        div[data-testid="stVerticalBlockBorderWrapper"] {{
+            background-color: var(--surface) !important;
+            border: 1px solid var(--border-hex) !important;
+            border-radius: 10px !important;
+            padding: 0.9rem 1.2rem 0.7rem 1.2rem !important;
+            margin-bottom: 0.85rem !important;
+            box-shadow: none !important;
         }}
         .d15-card-head {{
             display: flex;
@@ -1101,210 +1103,217 @@ if active_tab == TAB_OPTIONS[0]:
             unsafe_allow_html=True,
         )
 
-        # Chart Section inside Performance Flow (Monochrome Daily Timeline / Margin Waterfall / Rider Tiers)
-        pc_left, pc_right = st.columns([2.2, 1.35])
-        with pc_left:
-            perf_chart_mode = st.radio(
-                "Performance view",
-                ["Daily net GMV", "Margin waterfall (M2)", "City night vs day"],
-                horizontal=True,
-                index=0,
-                label_visibility="collapsed",
-                key="perf_chart_mode_radio",
-            )
-        with pc_right:
-            wf_slice_opt = "Filtered Slice"
-            if perf_chart_mode == "Margin waterfall (M2)" and len(night_sub) > 0 and len(day_sub) > 0:
-                wf_slice_opt = st.radio(
-                    "Waterfall slice",
-                    ["Night (00–04)", "Day (04–24)", "Filtered"],
+        # Chart Section inside a Unified Dashboard 15 Bordered Container
+        with st.container(border=True):
+            pc_left, pc_right = st.columns([2.2, 1.35])
+            with pc_left:
+                perf_chart_mode = st.radio(
+                    "Performance view",
+                    ["Daily net GMV", "Margin waterfall (M2)", "City night vs day"],
                     horizontal=True,
                     index=0,
                     label_visibility="collapsed",
-                    key="wf_slice_radio",
+                    key="perf_chart_mode_radio",
                 )
+            with pc_right:
+                wf_slice_opt = "Filtered Slice"
+                if perf_chart_mode == "Margin waterfall (M2)" and len(night_sub) > 0 and len(day_sub) > 0:
+                    wf_slice_opt = st.radio(
+                        "Waterfall slice",
+                        ["Night (00–04)", "Day (04–24)", "Filtered"],
+                        horizontal=True,
+                        index=0,
+                        label_visibility="collapsed",
+                        key="wf_slice_radio",
+                    )
 
-        if perf_chart_mode == "Daily net GMV":
-            daily_src = (
-                filtered.groupby("ist_date", as_index=False)
-                .agg(net_gmv=("net_gmv", "sum"), orders=("order_id", "count"))
-                .sort_values("ist_date")
-            )
-            if len(daily_src) > 35:
-                # Weekly aggregation for clean readability on 16-week span (matches Dashboard 15 90-day Weekly view)
-                wk_src = (
-                    filtered.groupby("week_num", as_index=False)
+            if perf_chart_mode == "Daily net GMV":
+                daily_src = (
+                    filtered.groupby("ist_date", as_index=False)
                     .agg(net_gmv=("net_gmv", "sum"), orders=("order_id", "count"))
-                    .sort_values("week_num")
+                    .sort_values("ist_date")
                 )
-                wk_src["Label"] = wk_src["week_num"].map(lambda w: f"Wk {w}")
-                latest_lbl = wk_src.iloc[-1]["Label"]
-                latest_val = fmt_inr_compact(float(wk_src.iloc[-1]["net_gmv"]))
-                sub_lbl = "Weekly net GMV"
-                plot_df = wk_src
-            else:
-                daily_src["Label"] = pd.to_datetime(daily_src["ist_date"]).dt.strftime("%b %d")
-                latest_lbl = daily_src.iloc[-1]["Label"]
-                latest_val = fmt_inr_compact(float(daily_src.iloc[-1]["net_gmv"]))
-                sub_lbl = "Daily net GMV"
-                plot_df = daily_src
+                if len(daily_src) > 65:
+                    wk_src = (
+                        filtered.groupby("week_num", as_index=False)
+                        .agg(net_gmv=("net_gmv", "sum"), orders=("order_id", "count"))
+                        .sort_values("week_num")
+                    )
+                    wk_src["Label"] = wk_src["week_num"].map(lambda w: f"Wk {w}")
+                    latest_lbl = wk_src.iloc[-1]["Label"]
+                    latest_val = fmt_inr_compact(float(wk_src.iloc[-1]["net_gmv"]))
+                    sub_lbl = "Weekly net GMV (16-week span)"
+                    plot_df = wk_src
+                    bar_w = 32
+                else:
+                    daily_src["Label"] = pd.to_datetime(daily_src["ist_date"]).dt.strftime("%b %d")
+                    latest_lbl = daily_src.iloc[-1]["Label"]
+                    latest_val = fmt_inr_compact(float(daily_src.iloc[-1]["net_gmv"]))
+                    sub_lbl = f"Daily net GMV ({len(daily_src)} days)"
+                    plot_df = daily_src
+                    bar_w = 14 if len(daily_src) > 25 else 28
 
-            st.markdown(
-                f'<div class="d15-card-pad" style="padding:0.75rem 1.2rem 0.45rem 1.2rem">'
-                f'<div class="d15-chart-head" style="padding:0 0 0.35rem 0">'
-                f'<span class="d15-chart-title">{sub_lbl}</span>'
-                f'<span class="d15-chart-readout">{latest_lbl}<b>{latest_val}</b></span>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-            hover_bar = alt.selection_point(on="pointerover", fields=["Label"], empty=False)
-            ch_rev = (
-                alt.Chart(plot_df)
-                .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3, color=pal["neutral"])
-                .encode(
-                    x=alt.X("Label:N", sort=None, title="", axis=alt.Axis(labelAngle=0, labelOverlap="parity")),
-                    y=alt.Y("net_gmv:Q", title="", axis=alt.Axis(format="~s")),
-                    opacity=alt.condition(hover_bar, alt.value(1.0), alt.value(0.88)),
-                    tooltip=[
-                        alt.Tooltip("Label:N", title="Period"),
-                        alt.Tooltip("net_gmv:Q", format=",.0f", title="Net GMV (₹)"),
-                        alt.Tooltip("orders:Q", format=",", title="Orders"),
-                    ],
+                st.markdown(
+                    f'<div class="d15-chart-head" style="padding:0.2rem 0 0.35rem 0">'
+                    f'<span class="d15-chart-title">{sub_lbl}</span>'
+                    f'<span class="d15-chart-readout">{latest_lbl}<b>{latest_val}</b></span>'
+                    f'</div>',
+                    unsafe_allow_html=True,
                 )
-                .add_params(hover_bar)
-                .properties(height=210)
-            )
-            rev_spec = style_altair(ch_rev, pal).to_dict()
-            rev_spec.pop("datasets", None)
-            rev_spec["data"] = {"values": plot_df.to_dict(orient="records")}
-            st.vega_lite_chart(rev_spec, use_container_width=True, key=f"d15_rev_{dark_mode}_{n_orders}_{len(plot_df)}")
-            st.markdown("</div>", unsafe_allow_html=True)
+                hover_bar = alt.selection_point(on="pointerover", fields=["Label"], empty=False)
+                ch_rev = (
+                    alt.Chart(plot_df)
+                    .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3, size=bar_w, color=pal["neutral"])
+                    .encode(
+                        x=alt.X(
+                            "Label:N",
+                            sort=None,
+                            title="",
+                            axis=alt.Axis(labelAngle=0, labelOverlap="greedy", labelFlush=True),
+                        ),
+                        y=alt.Y("net_gmv:Q", title="", axis=alt.Axis(format="~s", tickCount=5)),
+                        opacity=alt.condition(hover_bar, alt.value(1.0), alt.value(0.86)),
+                        tooltip=[
+                            alt.Tooltip("Label:N", title="Date / Period"),
+                            alt.Tooltip("net_gmv:Q", format=",.0f", title="Net GMV (₹)"),
+                            alt.Tooltip("orders:Q", format=",", title="Orders"),
+                        ],
+                    )
+                    .add_params(hover_bar)
+                    .properties(height=220)
+                )
+                rev_spec = style_altair(ch_rev, pal).to_dict()
+                rev_spec.pop("datasets", None)
+                rev_spec["data"] = {"values": plot_df.to_dict(orient="records")}
+                st.vega_lite_chart(rev_spec, use_container_width=True, key=f"d15_rev_{dark_mode}_{n_orders}_{len(plot_df)}")
 
-        elif perf_chart_mode == "Margin waterfall (M2)":
-            if wf_slice_opt.startswith("Night") and len(night_sub) > 0:
-                wf_src = night_sub
-                wf_store_ord = total_store_cost / len(wf_src)
-            elif wf_slice_opt.startswith("Day") and len(day_sub) > 0:
-                wf_src = day_sub
-                wf_store_ord = 0.0
+            elif perf_chart_mode == "Margin waterfall (M2)":
+                if wf_slice_opt.startswith("Night") and len(night_sub) > 0:
+                    wf_src = night_sub
+                    wf_store_ord = total_store_cost / len(wf_src)
+                elif wf_slice_opt.startswith("Day") and len(day_sub) > 0:
+                    wf_src = day_sub
+                    wf_store_ord = 0.0
+                else:
+                    wf_src = filtered
+                    wf_store_ord = total_store_cost / len(wf_src)
+
+                gmv_o = float(wf_src["gmv"].mean())
+                disc_o = float(wf_src["discount"].mean())
+                gm22_o = float((0.22 * (wf_src["gmv"] - wf_src["discount"])).mean())
+                fee_o = float(wf_src["delivery_fee"].mean())
+                net_rev_o = gm22_o + fee_o
+                rider_o = float(wf_src["rider_cost_per_order"].mean())
+                pkg_o = float(wf_src["packaging_cost"].mean())
+                cm_o = net_rev_o - rider_o - pkg_o - wf_store_ord
+
+                wf_steps = [
+                    ("1. 22% Margin", 0.0, gm22_o, gm22_o, "Good"),
+                    ("2. +Deliv Fee", gm22_o, net_rev_o, fee_o, "Good"),
+                    ("3. Net Revenue", 0.0, net_rev_o, net_rev_o, "Neutral"),
+                    ("4. -Rider Pay", net_rev_o - rider_o, net_rev_o, -rider_o, "Bad"),
+                    ("5. -Packaging", net_rev_o - rider_o - pkg_o, net_rev_o - rider_o, -pkg_o, "Bad"),
+                    ("6. -Store Cost", cm_o, net_rev_o - rider_o - pkg_o, -wf_store_ord, "Bad"),
+                    ("7. Margin/Ord", min(0.0, cm_o), max(0.0, cm_o), cm_o, "Good" if cm_o >= 0 else "Bad"),
+                ]
+                wf_df = pd.DataFrame(wf_steps, columns=["Step", "y0", "y1", "Delta", "Tone"])
+                wf_df["Label"] = wf_df["Delta"].map(lambda x: fmt_signed_inr(x, 1) if abs(x) < 10 else fmt_signed_inr(x, 0))
+                wf_df["y_top"] = wf_df[["y0", "y1"]].max(axis=1)
+                wf_df["zero"] = 0.0
+
+                y_min_val = min(-35.0, float(wf_df["y0"].min()) - 18.0)
+                y_max_val = max(155.0, float(wf_df["y1"].max()) + 22.0)
+
+                st.markdown(
+                    f'<div class="d15-chart-head" style="padding:0.2rem 0 0.35rem 0">'
+                    f'<span class="d15-chart-title">Contribution margin build-up ({wf_slice_opt})</span>'
+                    f'<span class="d15-chart-readout">Net / order<b>{fmt_signed_inr(cm_o, 2)}</b></span>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+                color_scale = alt.Scale(domain=["Neutral", "Good", "Bad"], range=[pal["neutral"], pal["pos"], pal["neg"]])
+                hover_wf = alt.selection_point(on="pointerover", fields=["Step"], empty=False)
+                wf_base = alt.Chart(wf_df)
+                bars = wf_base.mark_bar(cornerRadius=4, size=48).encode(
+                    x=alt.X("Step:N", sort=None, title="", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+                    y=alt.Y("y0:Q", title="", scale=alt.Scale(domain=[y_min_val, y_max_val]), axis=alt.Axis(tickCount=5)),
+                    y2="y1:Q",
+                    color=alt.Color("Tone:N", scale=color_scale, legend=None),
+                    opacity=alt.condition(hover_wf, alt.value(1.0), alt.value(0.88)),
+                    tooltip=["Step", alt.Tooltip("Delta:Q", format="+.2f", title="₹ / Order")],
+                ).add_params(hover_wf)
+                txt = wf_base.mark_text(dy=-8, fontSize=11, fontWeight="bold", color=pal["text"]).encode(
+                    x=alt.X("Step:N", sort=None),
+                    y="y_top:Q",
+                    text="Label:N",
+                )
+                zero_ln = wf_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(y="zero:Q")
+                wf_spec = style_altair((bars + txt + zero_ln).properties(height=230), pal).to_dict()
+                wf_spec.pop("datasets", None)
+                wf_spec["data"] = {"values": wf_df.to_dict(orient="records")}
+                for layer in wf_spec.get("layer", []):
+                    layer.pop("data", None)
+                st.vega_lite_chart(wf_spec, use_container_width=True, key=f"d15_wf_{dark_mode}_{wf_slice_opt}_{n_orders}_{sel_exp_group}")
+                st.markdown(
+                    f'<div class="note-inline">Avg GMV ₹{gmv_o:.2f} − Disc ₹{disc_o:.2f} yields ₹{gm22_o:.2f} (22%) + ₹{fee_o:.2f} fee = <b>₹{net_rev_o:.2f}</b> net rev; variable CM is <b>{fmt_signed_inr(net_rev_o - rider_o - pkg_o, 2)}</b>, fixed store rent (-₹{wf_store_ord:.2f}) leaves <b>{fmt_signed_inr(cm_o, 2)}/order</b>.</div>',
+                    unsafe_allow_html=True,
+                )
+
             else:
-                wf_src = filtered
-                wf_store_ord = total_store_cost / len(wf_src)
+                city_night_df = (
+                    filtered[filtered["is_night"]]
+                    .groupby("city", as_index=False)
+                    .agg(orders=("order_id", "count"), var_cm=("cm_variable", "sum"))
+                )
+                city_sc = store_ctx.groupby("city", as_index=False)["total_store_cost"].sum()
+                city_night_df = city_night_df.merge(city_sc, on="city", how="left").fillna({"total_store_cost": 0.0})
+                city_night_df["Margin"] = (city_night_df["var_cm"] - city_night_df["total_store_cost"]) / city_night_df["orders"]
+                city_night_df["Window"] = "Night (00–04)"
 
-            gmv_o = float(wf_src["gmv"].mean())
-            disc_o = float(wf_src["discount"].mean())
-            gm22_o = float((0.22 * (wf_src["gmv"] - wf_src["discount"])).mean())
-            fee_o = float(wf_src["delivery_fee"].mean())
-            net_rev_o = gm22_o + fee_o
-            rider_o = float(wf_src["rider_cost_per_order"].mean())
-            pkg_o = float(wf_src["packaging_cost"].mean())
-            cm_o = net_rev_o - rider_o - pkg_o - wf_store_ord
+                city_day_df = (
+                    filtered[~filtered["is_night"]]
+                    .groupby("city", as_index=False)
+                    .agg(orders=("order_id", "count"), var_cm=("cm_variable", "sum"))
+                )
+                city_day_df["Margin"] = city_day_df["var_cm"] / city_day_df["orders"]
+                city_day_df["Window"] = "Day (04–24)"
 
-            wf_steps = [
-                ("1. 22% Margin", 0.0, gm22_o, gm22_o, "Good"),
-                ("2. +Deliv Fee", gm22_o, net_rev_o, fee_o, "Good"),
-                ("3. Net Revenue", 0.0, net_rev_o, net_rev_o, "Neutral"),
-                ("4. -Rider Pay", net_rev_o - rider_o, net_rev_o, -rider_o, "Bad"),
-                ("5. -Packaging", net_rev_o - rider_o - pkg_o, net_rev_o - rider_o, -pkg_o, "Bad"),
-                ("6. -Store Cost", cm_o, net_rev_o - rider_o - pkg_o, -wf_store_ord, "Bad"),
-                ("7. Margin/Ord", min(0.0, cm_o), max(0.0, cm_o), cm_o, "Good" if cm_o >= 0 else "Bad"),
-            ]
-            wf_df = pd.DataFrame(wf_steps, columns=["Step", "y0", "y1", "Delta", "Tone"])
-            wf_df["Label"] = wf_df["Delta"].map(lambda x: fmt_signed_inr(x, 1) if abs(x) < 10 else fmt_signed_inr(x, 0))
-            wf_df["y_top"] = wf_df[["y0", "y1"]].max(axis=1)
-            wf_df["zero"] = 0.0
-
-            y_min_val = min(-35.0, float(wf_df["y0"].min()) - 18.0)
-            y_max_val = max(155.0, float(wf_df["y1"].max()) + 22.0)
-
-            st.markdown(
-                f'<div class="d15-card-pad" style="padding:0.75rem 1.2rem 0.45rem 1.2rem">'
-                f'<div class="d15-chart-head" style="padding:0 0 0.35rem 0">'
-                f'<span class="d15-chart-title">Contribution margin build-up ({wf_slice_opt})</span>'
-                f'<span class="d15-chart-readout">Net / order<b>{fmt_signed_inr(cm_o, 2)}</b></span>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-            color_scale = alt.Scale(domain=["Neutral", "Good", "Bad"], range=[pal["neutral"], pal["pos"], pal["neg"]])
-            hover_wf = alt.selection_point(on="pointerover", fields=["Step"], empty=False)
-            wf_base = alt.Chart(wf_df)
-            bars = wf_base.mark_bar(cornerRadius=3, size=32).encode(
-                x=alt.X("Step:N", sort=None, title="", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-                y=alt.Y("y0:Q", title="", scale=alt.Scale(domain=[y_min_val, y_max_val])),
-                y2="y1:Q",
-                color=alt.Color("Tone:N", scale=color_scale, legend=None),
-                opacity=alt.condition(hover_wf, alt.value(1.0), alt.value(0.88)),
-                tooltip=["Step", alt.Tooltip("Delta:Q", format="+.2f", title="₹ / Order")],
-            ).add_params(hover_wf)
-            txt = wf_base.mark_text(dy=-8, fontSize=11, fontWeight="bold", color=pal["text"]).encode(
-                x=alt.X("Step:N", sort=None),
-                y="y_top:Q",
-                text="Label:N",
-            )
-            zero_ln = wf_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(y="zero:Q")
-            wf_spec = style_altair((bars + txt + zero_ln).properties(height=215), pal).to_dict()
-            wf_spec.pop("datasets", None)
-            wf_spec["data"] = {"values": wf_df.to_dict(orient="records")}
-            for layer in wf_spec.get("layer", []):
-                layer.pop("data", None)
-            st.vega_lite_chart(wf_spec, use_container_width=True, key=f"d15_wf_{dark_mode}_{wf_slice_opt}_{n_orders}_{sel_exp_group}")
-            st.markdown(
-                f'<div class="note-inline">Avg GMV ₹{gmv_o:.2f} − Disc ₹{disc_o:.2f} yields ₹{gm22_o:.2f} (22%) + ₹{fee_o:.2f} fee = <b>₹{net_rev_o:.2f}</b> net rev; variable CM is <b>{fmt_signed_inr(net_rev_o - rider_o - pkg_o, 2)}</b>, fixed store rent (-₹{wf_store_ord:.2f}) leaves <b>{fmt_signed_inr(cm_o, 2)}/order</b>.</div></div>',
-                unsafe_allow_html=True,
-            )
-
-        else:
-            city_night_df = (
-                filtered[filtered["is_night"]]
-                .groupby("city", as_index=False)
-                .agg(orders=("order_id", "count"), var_cm=("cm_variable", "sum"))
-            )
-            city_sc = store_ctx.groupby("city", as_index=False)["total_store_cost"].sum()
-            city_night_df = city_night_df.merge(city_sc, on="city", how="left").fillna({"total_store_cost": 0.0})
-            city_night_df["Margin"] = (city_night_df["var_cm"] - city_night_df["total_store_cost"]) / city_night_df["orders"]
-            city_night_df["Window"] = "Night (00–04)"
-
-            city_day_df = (
-                filtered[~filtered["is_night"]]
-                .groupby("city", as_index=False)
-                .agg(orders=("order_id", "count"), var_cm=("cm_variable", "sum"))
-            )
-            city_day_df["Margin"] = city_day_df["var_cm"] / city_day_df["orders"]
-            city_day_df["Window"] = "Day (04–24)"
-
-            div_df = pd.concat([city_night_df, city_day_df], ignore_index=True)
-            div_df["zero"] = 0.0
-            city_order = (
-                city_night_df.sort_values("Margin", ascending=True)["city"].tolist()
-                if len(city_night_df) > 0
-                else sorted(sel_cities)
-            )
-            st.markdown(
-                f'<div class="d15-card-pad" style="padding:0.75rem 1.2rem 0.45rem 1.2rem">'
-                f'<div class="d15-chart-head" style="padding:0 0 0.35rem 0">'
-                f'<span class="d15-chart-title">Contribution margin / order by city &amp; window</span>'
-                f'<span class="d15-chart-readout">Worst night<b>Hyderabad -₹52.14</b></span>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-            hover_div = alt.selection_point(on="pointerover", fields=["city", "Window"], empty=False)
-            div_base = alt.Chart(div_df)
-            ch_div = div_base.mark_bar(cornerRadius=3, height=18).encode(
-                y=alt.Y("city:N", sort=city_order, title=""),
-                x=alt.X("Margin:Q", title="Margin / Order (₹)", scale=alt.Scale(domain=[-75, 115])),
-                yOffset=alt.YOffset("Window:N", sort=["Night (00–04)", "Day (04–24)"]),
-                color=alt.Color("Window:N", scale=alt.Scale(domain=["Night (00–04)", "Day (04–24)"], range=[pal["neg"], pal["neutral"]]), legend=alt.Legend(orient="bottom", title=None)),
-                opacity=alt.condition(hover_div, alt.value(1.0), alt.value(0.88)),
-                tooltip=["city", "Window", "orders", alt.Tooltip("Margin:Q", format="+.2f")],
-            ).add_params(hover_div)
-            div_zero = div_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(x="zero:Q")
-            div_spec = style_altair((ch_div + div_zero).properties(height=215), pal).to_dict()
-            div_spec.pop("datasets", None)
-            div_spec["data"] = {"values": div_df.to_dict(orient="records")}
-            for layer in div_spec.get("layer", []):
-                layer.pop("data", None)
-            st.vega_lite_chart(div_spec, use_container_width=True, key=f"d15_div_{dark_mode}_{n_orders}_{sel_exp_group}")
-            st.markdown("</div>", unsafe_allow_html=True)
+                div_df = pd.concat([city_night_df, city_day_df], ignore_index=True)
+                div_df["zero"] = 0.0
+                city_order = (
+                    city_night_df.sort_values("Margin", ascending=True)["city"].tolist()
+                    if len(city_night_df) > 0
+                    else sorted(sel_cities)
+                )
+                st.markdown(
+                    f'<div class="d15-chart-head" style="padding:0.2rem 0 0.35rem 0">'
+                    f'<span class="d15-chart-title">Contribution margin / order by city &amp; window</span>'
+                    f'<span class="d15-chart-readout">Worst night<b>Hyderabad -₹52.14</b></span>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+                hover_div = alt.selection_point(on="pointerover", fields=["city", "Window"], empty=False)
+                div_base = alt.Chart(div_df)
+                ch_div = div_base.mark_bar(cornerRadius=3, height=16).encode(
+                    y=alt.Y("city:N", sort=city_order, title=""),
+                    x=alt.X(
+                        "Margin:Q",
+                        title="Margin / Order (₹)",
+                        scale=alt.Scale(domain=[-70, 115]),
+                        axis=alt.Axis(values=[-60, -30, 0, 30, 60, 90, 120]),
+                    ),
+                    yOffset=alt.YOffset("Window:N", sort=["Night (00–04)", "Day (04–24)"]),
+                    color=alt.Color("Window:N", scale=alt.Scale(domain=["Night (00–04)", "Day (04–24)"], range=[pal["neg"], pal["neutral"]]), legend=alt.Legend(orient="bottom", title=None)),
+                    opacity=alt.condition(hover_div, alt.value(1.0), alt.value(0.88)),
+                    tooltip=["city", "Window", "orders", alt.Tooltip("Margin:Q", format="+.2f")],
+                ).add_params(hover_div)
+                div_zero = div_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(x="zero:Q")
+                div_spec = style_altair((ch_div + div_zero).properties(height=230), pal).to_dict()
+                div_spec.pop("datasets", None)
+                div_spec["data"] = {"values": div_df.to_dict(orient="records")}
+                for layer in div_spec.get("layer", []):
+                    layer.pop("data", None)
+                st.vega_lite_chart(div_spec, use_container_width=True, key=f"d15_div_{dark_mode}_{n_orders}_{sel_exp_group}")
 
         # --- Prepare City & Store Drill-Down Data ---
         store_ord = (
@@ -1617,61 +1626,63 @@ elif active_tab == TAB_OPTIONS[1]:
     st.markdown('<div class="sec-lbl">Step 3 · Novelty Decay &amp; City Profitability</div>', unsafe_allow_html=True)
     c_e1, c_e2 = st.columns([1.15, 1.0])
     with c_e1:
-        st.markdown('<div class="d15-card-pad"><div class="d15-chart-head" style="padding:0 0 0.4rem 0"><span class="d15-chart-title">Weekly night orders / user (Weeks 9–16)</span><span class="d15-chart-readout">Wk 16 lift<b>-0.03%</b></span></div>', unsafe_allow_html=True)
-        wk_nov = pd.DataFrame(exp_out["weekly_novelty"]["rows"])
-        wk_long = pd.concat([
-            wk_nov[["week_num", "control_orders_per_user"]].rename(columns={"control_orders_per_user": "Orders_Per_User"}).assign(Group="control (₹25 fee)"),
-            wk_nov[["week_num", "treat_orders_per_user"]].rename(columns={"treat_orders_per_user": "Orders_Per_User"}).assign(Group="free_delivery (₹0 fee)"),
-        ], ignore_index=True)
-        ch_nov = (
-            alt.Chart(wk_long)
-            .mark_line(interpolate="monotone", point=True, strokeWidth=2.5)
-            .encode(
-                x=alt.X("week_num:O", title="Week", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-                y=alt.Y("Orders_Per_User:Q", title="Night Orders / User", scale=alt.Scale(domain=[0.065, 0.118])),
-                color=alt.Color(
-                    "Group:N",
-                    scale=alt.Scale(domain=["free_delivery (₹0 fee)", "control (₹25 fee)"], range=[pal["neg"], pal["neutral"]]),
-                    legend=alt.Legend(orient="bottom", title=None),
-                ),
-                tooltip=["week_num", "Group", alt.Tooltip("Orders_Per_User:Q", format=".4f")],
+        with st.container(border=True):
+            st.markdown('<div class="d15-chart-head" style="padding:0 0 0.4rem 0"><span class="d15-chart-title">Weekly night orders / user (Weeks 9–16)</span><span class="d15-chart-readout">Wk 16 lift<b>-0.03%</b></span></div>', unsafe_allow_html=True)
+            wk_nov = pd.DataFrame(exp_out["weekly_novelty"]["rows"])
+            wk_long = pd.concat([
+                wk_nov[["week_num", "control_orders_per_user"]].rename(columns={"control_orders_per_user": "Orders_Per_User"}).assign(Group="control (₹25 fee)"),
+                wk_nov[["week_num", "treat_orders_per_user"]].rename(columns={"treat_orders_per_user": "Orders_Per_User"}).assign(Group="free_delivery (₹0 fee)"),
+            ], ignore_index=True)
+            ch_nov = (
+                alt.Chart(wk_long)
+                .mark_line(interpolate="monotone", point=True, strokeWidth=2.5)
+                .encode(
+                    x=alt.X("week_num:O", title="Week", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+                    y=alt.Y("Orders_Per_User:Q", title="Night Orders / User", scale=alt.Scale(domain=[0.065, 0.118])),
+                    color=alt.Color(
+                        "Group:N",
+                        scale=alt.Scale(domain=["free_delivery (₹0 fee)", "control (₹25 fee)"], range=[pal["neg"], pal["neutral"]]),
+                        legend=alt.Legend(orient="bottom", title=None),
+                    ),
+                    tooltip=["week_num", "Group", alt.Tooltip("Orders_Per_User:Q", format=".4f")],
+                )
+                .properties(height=275)
             )
-            .properties(height=275)
-        )
-        st.altair_chart(style_altair(ch_nov, pal), use_container_width=True, key=f"ab_nov_{dark_mode}")
-        st.markdown(
-            f'<div class="note-inline"><b>Novelty decay:</b> Week 9\'s +36.57% spike faded at <b>{exp_out["weekly_novelty"]["lift_slope_pct_per_week"]:.2f}%/wk</b> (p={exp_out["weekly_novelty"]["lift_trend_p_value"]:.4f}) down to <b>-0.03% by Week 16 (p=0.994)</b>.</div></div>',
-            unsafe_allow_html=True,
-        )
+            st.altair_chart(style_altair(ch_nov, pal), use_container_width=True, key=f"ab_nov_{dark_mode}")
+            st.markdown(
+                f'<div class="note-inline"><b>Novelty decay:</b> Week 9\'s +36.57% spike faded at <b>{exp_out["weekly_novelty"]["lift_slope_pct_per_week"]:.2f}%/wk</b> (p={exp_out["weekly_novelty"]["lift_trend_p_value"]:.4f}) down to <b>-0.03% by Week 16 (p=0.994)</b>.</div>',
+                unsafe_allow_html=True,
+            )
 
     with c_e2:
-        st.markdown('<div class="d15-card-pad"><div class="d15-chart-head" style="padding:0 0 0.4rem 0"><span class="d15-chart-title">Night full CM / user by city</span><span class="d15-chart-readout">Control BLR<b>+₹7.03</b></span></div>', unsafe_allow_html=True)
-        cs_rows = []
-        for c in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]:
-            d = exp_out["city_subgroups"][c]["night_full_cm"]
-            cs_rows.append({"City": c, "Group": "control (₹25 fee)", "Full CM / User (₹)": d["control_mean"], "zero": 0.0})
-            cs_rows.append({"City": c, "Group": "free_delivery (₹0 fee)", "Full CM / User (₹)": d["treatment_mean"], "zero": 0.0})
-        cs_df = pd.DataFrame(cs_rows)
-        hover_cs = alt.selection_point(on="pointerover", fields=["City", "Group"], empty=False)
-        cs_base = alt.Chart(cs_df)
-        ch_cs = cs_base.mark_bar(cornerRadius=3).encode(
-            x=alt.X("City:N", sort=["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"], title="", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-            y=alt.Y("Full CM / User (₹):Q", title="Night Full CM / User (₹)"),
-            color=alt.Color(
-                "Group:N",
-                scale=alt.Scale(domain=["control (₹25 fee)", "free_delivery (₹0 fee)"], range=[pal["neutral"], pal["neg"]]),
-                legend=alt.Legend(orient="bottom", title=None),
-            ),
-            xOffset="Group:N",
-            opacity=alt.condition(hover_cs, alt.value(1.0), alt.value(0.88)),
-            tooltip=["City", "Group", alt.Tooltip("Full CM / User (₹):Q", format="+.2f")],
-        ).add_params(hover_cs)
-        zero_e = cs_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(y="zero:Q")
-        st.altair_chart(style_altair((ch_cs + zero_e).properties(height=275), pal), use_container_width=True, key=f"ab_city_{dark_mode}")
-        st.markdown(
-            '<div class="note-inline"><b>City split:</b> At the ₹25 delivery fee (control), <b>Bengaluru (+₹7.03/user)</b> and <b>Mumbai (+₹2.80/user)</b> stay profitable; free delivery turns all 4 cities negative.</div></div>',
-            unsafe_allow_html=True,
-        )
+        with st.container(border=True):
+            st.markdown('<div class="d15-chart-head" style="padding:0 0 0.4rem 0"><span class="d15-chart-title">Night full CM / user by city</span><span class="d15-chart-readout">Control BLR<b>+₹7.03</b></span></div>', unsafe_allow_html=True)
+            cs_rows = []
+            for c in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]:
+                d = exp_out["city_subgroups"][c]["night_full_cm"]
+                cs_rows.append({"City": c, "Group": "control (₹25 fee)", "Full CM / User (₹)": d["control_mean"], "zero": 0.0})
+                cs_rows.append({"City": c, "Group": "free_delivery (₹0 fee)", "Full CM / User (₹)": d["treatment_mean"], "zero": 0.0})
+            cs_df = pd.DataFrame(cs_rows)
+            hover_cs = alt.selection_point(on="pointerover", fields=["City", "Group"], empty=False)
+            cs_base = alt.Chart(cs_df)
+            ch_cs = cs_base.mark_bar(cornerRadius=3).encode(
+                x=alt.X("City:N", sort=["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"], title="", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+                y=alt.Y("Full CM / User (₹):Q", title="Night Full CM / User (₹)"),
+                color=alt.Color(
+                    "Group:N",
+                    scale=alt.Scale(domain=["control (₹25 fee)", "free_delivery (₹0 fee)"], range=[pal["neutral"], pal["neg"]]),
+                    legend=alt.Legend(orient="bottom", title=None),
+                ),
+                xOffset="Group:N",
+                opacity=alt.condition(hover_cs, alt.value(1.0), alt.value(0.88)),
+                tooltip=["City", "Group", alt.Tooltip("Full CM / User (₹):Q", format="+.2f")],
+            ).add_params(hover_cs)
+            zero_e = cs_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(y="zero:Q")
+            st.altair_chart(style_altair((ch_cs + zero_e).properties(height=275), pal), use_container_width=True, key=f"ab_city_{dark_mode}")
+            st.markdown(
+                '<div class="note-inline"><b>City split:</b> At the ₹25 delivery fee (control), <b>Bengaluru (+₹7.03/user)</b> and <b>Mumbai (+₹2.80/user)</b> stay profitable; free delivery turns all 4 cities negative.</div>',
+                unsafe_allow_html=True,
+            )
 
 # ==============================================================================
 # TAB 3: DATA AUDIT & 12 QUESTIONS (M1, M3, M6 & M7)
@@ -1801,97 +1812,99 @@ else:
     b_left, b_right = st.columns(2)
 
     with b_left:
-        st.markdown('<div class="d15-card-pad"><div class="d15-chart-head" style="padding:0 0 0.4rem 0"><span class="d15-chart-title">Daytime halo test (Pre vs. Post day orders / user)</span><span class="d15-chart-readout">DiD<b>-0.0530</b></span></div>', unsafe_allow_html=True)
-        halo = bonus["halo_analysis"]
-        na = halo["naive_and_did"]["night_adopters"]
-        nn = halo["naive_and_did"]["non_night_users"]
-        period_order = ["Pre-Launch (Wk 1–8)", "Post-Launch (Wk 9–16)"]
-        halo_df = pd.DataFrame([
-            {"Segment": "Night Owl Users", "Period": "Pre-Launch (Wk 1–8)", "Day Orders / User": na["pre_day_orders_per_user"]},
-            {"Segment": "Night Owl Users", "Period": "Post-Launch (Wk 9–16)", "Day Orders / User": na["post_day_orders_per_user"]},
-            {"Segment": "Non-Night Users", "Period": "Pre-Launch (Wk 1–8)", "Day Orders / User": nn["pre_day_orders_per_user"]},
-            {"Segment": "Non-Night Users", "Period": "Post-Launch (Wk 9–16)", "Day Orders / User": nn["post_day_orders_per_user"]},
-        ])
-        hover_h = alt.selection_point(on="pointerover", fields=["Segment", "Period"], empty=False)
-        ch_halo = (
-            alt.Chart(halo_df)
-            .mark_bar(cornerRadius=3, size=44)
-            .encode(
-                x=alt.X("Segment:N", sort=["Night Owl Users", "Non-Night Users"], title="", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-                y=alt.Y("Day Orders / User:Q", scale=alt.Scale(domain=[0, 4.0])),
-                color=alt.Color(
-                    "Period:N",
-                    sort=period_order,
-                    scale=alt.Scale(domain=period_order, range=[pal["neutral_soft"], pal["neutral"]]),
-                    legend=alt.Legend(orient="bottom", title=None),
-                ),
-                xOffset=alt.XOffset("Period:N", sort=period_order),
-                opacity=alt.condition(hover_h, alt.value(1.0), alt.value(0.88)),
-                tooltip=["Segment", "Period", alt.Tooltip("Day Orders / User:Q", format=".3f")],
+        with st.container(border=True):
+            st.markdown('<div class="d15-chart-head" style="padding:0 0 0.4rem 0"><span class="d15-chart-title">Daytime halo test (Pre vs. Post day orders / user)</span><span class="d15-chart-readout">DiD<b>-0.0530</b></span></div>', unsafe_allow_html=True)
+            halo = bonus["halo_analysis"]
+            na = halo["naive_and_did"]["night_adopters"]
+            nn = halo["naive_and_did"]["non_night_users"]
+            period_order = ["Pre-Launch (Wk 1–8)", "Post-Launch (Wk 9–16)"]
+            halo_df = pd.DataFrame([
+                {"Segment": "Night Owl Users", "Period": "Pre-Launch (Wk 1–8)", "Day Orders / User": na["pre_day_orders_per_user"]},
+                {"Segment": "Night Owl Users", "Period": "Post-Launch (Wk 9–16)", "Day Orders / User": na["post_day_orders_per_user"]},
+                {"Segment": "Non-Night Users", "Period": "Pre-Launch (Wk 1–8)", "Day Orders / User": nn["pre_day_orders_per_user"]},
+                {"Segment": "Non-Night Users", "Period": "Post-Launch (Wk 9–16)", "Day Orders / User": nn["post_day_orders_per_user"]},
+            ])
+            hover_h = alt.selection_point(on="pointerover", fields=["Segment", "Period"], empty=False)
+            ch_halo = (
+                alt.Chart(halo_df)
+                .mark_bar(cornerRadius=3, size=44)
+                .encode(
+                    x=alt.X("Segment:N", sort=["Night Owl Users", "Non-Night Users"], title="", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+                    y=alt.Y("Day Orders / User:Q", scale=alt.Scale(domain=[0, 4.0])),
+                    color=alt.Color(
+                        "Period:N",
+                        sort=period_order,
+                        scale=alt.Scale(domain=period_order, range=[pal["neutral_soft"], pal["neutral"]]),
+                        legend=alt.Legend(orient="bottom", title=None),
+                    ),
+                    xOffset=alt.XOffset("Period:N", sort=period_order),
+                    opacity=alt.condition(hover_h, alt.value(1.0), alt.value(0.88)),
+                    tooltip=["Segment", "Period", alt.Tooltip("Day Orders / User:Q", format=".3f")],
+                )
+                .add_params(hover_h)
+                .properties(height=275)
             )
-            .add_params(hover_h)
-            .properties(height=275)
-        )
-        st.altair_chart(style_altair(ch_halo, pal), use_container_width=True, key=f"bonus_halo_{dark_mode}")
-        st.markdown(
-            f'<div class="note-inline"><b>Takeaway:</b> DiD = <b>{halo["did_day_orders_diff"]:+.4f} orders/user (p={halo["did_day_orders_p_value"]:.4f})</b>. Night adopters dipped (-0.015) while non-night users grew (+0.038): zero daytime habit halo.</div></div>',
-            unsafe_allow_html=True,
-        )
+            st.altair_chart(style_altair(ch_halo, pal), use_container_width=True, key=f"bonus_halo_{dark_mode}")
+            st.markdown(
+                f'<div class="note-inline"><b>Takeaway:</b> DiD = <b>{halo["did_day_orders_diff"]:+.4f} orders/user (p={halo["did_day_orders_p_value"]:.4f})</b>. Night adopters dipped (-0.015) while non-night users grew (+0.038): zero daytime habit halo.</div>',
+                unsafe_allow_html=True,
+            )
 
     with b_right:
         fc_meta = bonus["forecast_4w"]
-        st.markdown(
-            f'<div class="d15-card-pad"><div class="d15-chart-head" style="padding:0 0 0.4rem 0"><span class="d15-chart-title">4-week night demand forecast (Weeks 17–20)</span><span class="d15-chart-readout">4W total<b>{fc_meta["total_4w_forecast_orders"]:,.0f}</b></span></div>',
-            unsafe_allow_html=True,
-        )
-        hist_wk = (
-            orders_df[orders_df["since_launch"] & orders_df["is_night"]]
-            .groupby("week_num", as_index=False)
-            .size()
-            .rename(columns={"size": "Orders"})
-        )
-        hist_wk["Series"] = "Historical (Weeks 9–16)"
-        hist_wk["CI_Low"] = np.nan
-        hist_wk["CI_High"] = np.nan
-
-        fut_wk = pd.DataFrame(fc_meta["weekly_forecast"]).rename(
-            columns={"forecast_orders": "Orders", "ci95_low": "CI_Low", "ci95_high": "CI_High"}
-        )
-        fut_wk["Series"] = "Forecast (Weeks 17–20)"
-
-        bridge = pd.DataFrame([{
-            "week_num": 16,
-            "Orders": float(hist_wk.loc[hist_wk["week_num"] == 16, "Orders"].iloc[0]),
-            "CI_Low": float(hist_wk.loc[hist_wk["week_num"] == 16, "Orders"].iloc[0]),
-            "CI_High": float(hist_wk.loc[hist_wk["week_num"] == 16, "Orders"].iloc[0]),
-            "Series": "Forecast (Weeks 17–20)",
-        }])
-        wk_fc_plot = pd.concat([hist_wk, bridge, fut_wk], ignore_index=True)
-
-        band_fc = (
-            alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Forecast")])
-            .mark_area(interpolate="monotone", opacity=0.14, color=pal["pos"])
-            .encode(x=alt.X("week_num:O", title="Week"), y="CI_Low:Q", y2="CI_High:Q")
-        )
-        line_hist = (
-            alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Historical")])
-            .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=55, color=pal["neutral"], filled=True), strokeWidth=2.4, color=pal["neutral"])
-            .encode(
-                x=alt.X("week_num:O", title="Week", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-                y=alt.Y("Orders:Q", title="Weekly Night Orders", scale=alt.Scale(domain=[2800, 4200])),
-                tooltip=["week_num", alt.Tooltip("Orders:Q", format=",.0f")],
+        with st.container(border=True):
+            st.markdown(
+                f'<div class="d15-chart-head" style="padding:0 0 0.4rem 0"><span class="d15-chart-title">4-week night demand forecast (Weeks 17–20)</span><span class="d15-chart-readout">4W total<b>{fc_meta["total_4w_forecast_orders"]:,.0f}</b></span></div>',
+                unsafe_allow_html=True,
             )
-        )
-        line_fut = (
-            alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Forecast")])
-            .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=55, color=pal["pos"], filled=True), strokeWidth=2.4, strokeDash=[5, 4], color=pal["pos"])
-            .encode(x=alt.X("week_num:O"), y="Orders:Q", tooltip=["week_num", alt.Tooltip("Orders:Q", format=",.0f")])
-        )
-        st.altair_chart(style_altair((band_fc + line_hist + line_fut).properties(height=275), pal), use_container_width=True, key=f"bonus_fc_{dark_mode}")
-        st.markdown(
-            f'<div class="note-inline"><b>Takeaway:</b> Best model (<i>14d Level + Day-of-Week</i>, <b>{fc_meta["backtest_14d"][fc_meta["selected_model"]]["mape_pct"]:.2f}%</b> 14d MAPE) forecasts <b>{fc_meta["total_4w_forecast_orders"]:,.0f}</b> night orders over Weeks 17–20 (~3,552/wk).</div></div>',
-            unsafe_allow_html=True,
-        )
+            hist_wk = (
+                orders_df[orders_df["since_launch"] & orders_df["is_night"]]
+                .groupby("week_num", as_index=False)
+                .size()
+                .rename(columns={"size": "Orders"})
+            )
+            hist_wk["Series"] = "Historical (Weeks 9–16)"
+            hist_wk["CI_Low"] = np.nan
+            hist_wk["CI_High"] = np.nan
+
+            fut_wk = pd.DataFrame(fc_meta["weekly_forecast"]).rename(
+                columns={"forecast_orders": "Orders", "ci95_low": "CI_Low", "ci95_high": "CI_High"}
+            )
+            fut_wk["Series"] = "Forecast (Weeks 17–20)"
+
+            bridge = pd.DataFrame([{
+                "week_num": 16,
+                "Orders": float(hist_wk.loc[hist_wk["week_num"] == 16, "Orders"].iloc[0]),
+                "CI_Low": float(hist_wk.loc[hist_wk["week_num"] == 16, "Orders"].iloc[0]),
+                "CI_High": float(hist_wk.loc[hist_wk["week_num"] == 16, "Orders"].iloc[0]),
+                "Series": "Forecast (Weeks 17–20)",
+            }])
+            wk_fc_plot = pd.concat([hist_wk, bridge, fut_wk], ignore_index=True)
+
+            band_fc = (
+                alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Forecast")])
+                .mark_area(interpolate="monotone", opacity=0.14, color=pal["pos"])
+                .encode(x=alt.X("week_num:O", title="Week"), y="CI_Low:Q", y2="CI_High:Q")
+            )
+            line_hist = (
+                alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Historical")])
+                .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=55, color=pal["neutral"], filled=True), strokeWidth=2.4, color=pal["neutral"])
+                .encode(
+                    x=alt.X("week_num:O", title="Week", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+                    y=alt.Y("Orders:Q", title="Weekly Night Orders", scale=alt.Scale(domain=[2800, 4200])),
+                    tooltip=["week_num", alt.Tooltip("Orders:Q", format=",.0f")],
+                )
+            )
+            line_fut = (
+                alt.Chart(wk_fc_plot[wk_fc_plot["Series"].str.startswith("Forecast")])
+                .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=55, color=pal["pos"], filled=True), strokeWidth=2.4, strokeDash=[5, 4], color=pal["pos"])
+                .encode(x=alt.X("week_num:O"), y="Orders:Q", tooltip=["week_num", alt.Tooltip("Orders:Q", format=",.0f")])
+            )
+            st.altair_chart(style_altair((band_fc + line_hist + line_fut).properties(height=275), pal), use_container_width=True, key=f"bonus_fc_{dark_mode}")
+            st.markdown(
+                f'<div class="note-inline"><b>Takeaway:</b> Best model (<i>14d Level + Day-of-Week</i>, <b>{fc_meta["backtest_14d"][fc_meta["selected_model"]]["mape_pct"]:.2f}%</b> 14d MAPE) forecasts <b>{fc_meta["total_4w_forecast_orders"]:,.0f}</b> night orders over Weeks 17–20 (~3,552/wk).</div>',
+                unsafe_allow_html=True,
+            )
 
     with st.expander("View Halo Tier Stratification & Forecast Backtest Comparison"):
         col_ex1, col_ex2 = st.columns(2)
