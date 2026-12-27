@@ -464,17 +464,17 @@ def inject_theme_css(p: dict):
             background: var(--surface-alt);
             color: var(--muted);
             font-weight: 600;
-            font-size: 0.74rem;
+            font-size: 0.72rem;
             text-transform: uppercase;
             letter-spacing: 0.04em;
-            padding: 10px 13px;
+            padding: 9px 10px;
             text-align: left;
             border-bottom: 1px solid var(--border);
             white-space: nowrap;
             z-index: 1;
         }}
         table.clean-tbl td {{
-            padding: 9px 13px;
+            padding: 8px 10px;
             border-bottom: 1px solid var(--border);
             color: var(--text);
             vertical-align: top;
@@ -845,7 +845,7 @@ if active_tab == TAB_OPTIONS[0]:
             aov_pill, aov_tone = f"Night ₹{night_sub['gmv'].mean():.0f}", "neu"
             aov_sub = f"Day ₹{day_sub['gmv'].mean():.0f} (-₹{day_sub['gmv'].mean()-night_sub['gmv'].mean():.0f} gap)"
             cm_pill = f"Night ₹{n_cm_sub:+.1f}"
-            cm_tone = "pos" if cm_per_order >= 0 else "neg"
+            cm_tone = "pos" if n_cm_sub >= 0 else "neg"
             cm_sub = f"Day ₹{d_cm_sub:+.2f} vs Night ₹{n_cm_sub:+.2f}"
             ot_n, ot_d = 100 * night_sub["on_time"].mean(), 100 * day_sub["on_time"].mean()
             ot_pill, ot_tone = f"Night {ot_n:.0f}%", "pos" if ot_n >= 75 else "neg"
@@ -942,8 +942,14 @@ if active_tab == TAB_OPTIONS[0]:
             )
             hover_wf = alt.selection_point(on="pointerover", fields=["Step"], empty=False)
             wf_base = alt.Chart(wf_df)
-            bars = wf_base.mark_bar(cornerRadius=7, size=32).encode(
-                x=alt.X("Step:N", sort=None, title="", axis=alt.Axis(labelAngle=-18, labelOverlap=False, labelLimit=130)),
+            bars = wf_base.mark_bar(cornerRadius=7, size=26).encode(
+                x=alt.X(
+                    "Step:N",
+                    sort=None,
+                    title="",
+                    scale=alt.Scale(paddingInner=0.28, paddingOuter=0.28),
+                    axis=alt.Axis(labelAngle=-18, labelOverlap=False, labelLimit=130),
+                ),
                 y=alt.Y("y0:Q", title="₹ per Order", scale=alt.Scale(domain=[y_min_val, y_max_val])),
                 y2="y1:Q",
                 color=alt.Color("Tone:N", scale=color_scale, legend=None),
@@ -1239,19 +1245,22 @@ elif active_tab == TAB_OPTIONS[1]:
             wk_nov[["week_num", "control_orders_per_user"]].rename(columns={"control_orders_per_user": "Orders_Per_User"}).assign(Group="control (₹25 fee)"),
             wk_nov[["week_num", "treat_orders_per_user"]].rename(columns={"treat_orders_per_user": "Orders_Per_User"}).assign(Group="free_delivery (₹0 fee)"),
         ], ignore_index=True)
-        nov_base = alt.Chart(wk_long).encode(
-            x=alt.X("week_num:O", title="Week (Weeks 9–16 Post-Launch)", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-            y=alt.Y("Orders_Per_User:Q", title="Night Orders / Assigned User", scale=alt.Scale(domain=[0.06, 0.12])),
-            color=alt.Color(
-                "Group:N",
-                scale=alt.Scale(domain=["free_delivery (₹0 fee)", "control (₹25 fee)"], range=[pal["neg"], pal["neutral"]]),
-                legend=alt.Legend(orient="bottom", title=None),
-            ),
-            tooltip=["week_num", "Group", alt.Tooltip("Orders_Per_User:Q", format=".4f")],
+        nov_line = (
+            alt.Chart(wk_long)
+            .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=72), strokeWidth=2.8)
+            .encode(
+                x=alt.X("week_num:O", title="Week (Weeks 9–16 Post-Launch)", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+                y=alt.Y("Orders_Per_User:Q", title="Night Orders / Assigned User", scale=alt.Scale(domain=[0.065, 0.118])),
+                color=alt.Color(
+                    "Group:N",
+                    scale=alt.Scale(domain=["free_delivery (₹0 fee)", "control (₹25 fee)"], range=[pal["neg"], pal["neutral"]]),
+                    legend=alt.Legend(orient="bottom", title=None),
+                ),
+                tooltip=["week_num", "Group", alt.Tooltip("Orders_Per_User:Q", format=".4f")],
+            )
+            .properties(height=305)
         )
-        nov_area = nov_base.mark_area(interpolate="monotone", opacity=0.08)
-        nov_line = nov_base.mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=68), strokeWidth=2.6)
-        st.altair_chart(style_altair((nov_area + nov_line).properties(height=305), pal), use_container_width=True, key=f"ab_nov_{dark_mode}")
+        st.altair_chart(style_altair(nov_line, pal), use_container_width=True, key=f"ab_nov_{dark_mode}")
         st.markdown(
             f'<div class="note-bento"><b>Novelty decay:</b> Week 9\'s +36.57% spike faded linearly at <b>{exp_out["weekly_novelty"]["lift_slope_pct_per_week"]:.2f}%/week</b> (p={exp_out["weekly_novelty"]["lift_trend_p_value"]:.4f}) down to <b>-0.03% by Week 16 (p=0.994)</b>.</div>',
             unsafe_allow_html=True,
