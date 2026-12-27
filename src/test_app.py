@@ -29,9 +29,11 @@ def test_streamlit_app():
     at.run()
     assert not at.exception, f"Default Light load raised exceptions: {at.exception}"
 
-    # Toggle Dark Mode ON
+    # Default is now Dark Mode=True; toggle Light Mode ON, then back to Dark Mode
+    at.toggle[0].set_value(False).run()
+    assert not at.exception, f"Light mode toggle raised exceptions: {at.exception}"
     at.toggle[0].set_value(True).run()
-    assert not at.exception, f"Dark mode toggle ON raised exceptions: {at.exception}"
+    assert not at.exception, f"Dark mode toggle raised exceptions: {at.exception}"
 
     # Switch Waterfall slice radio[0] in Dark Mode
     at.radio[0].set_value("Day (04\u201324 IST)").run()
@@ -39,17 +41,17 @@ def test_streamlit_app():
     at.radio[0].set_value("Filtered Slice").run()
     assert not at.exception, f"Filtered waterfall slice raised exceptions: {at.exception}"
 
-    # Visit Sections 02, 03, 04 via nav_btn_1, nav_btn_2, nav_btn_3 in Dark Mode
+    # Visit Sections 2, 3, 4 via nav_btn_1, nav_btn_2, nav_btn_3 in Dark Mode
     for b_idx in [1, 2, 3]:
         at.button[b_idx].click().run()
         assert not at.exception, f"Nav button {b_idx} raised exceptions: {at.exception}"
 
-    # Click Ask-the-Data first starter button (button[4] after the 4 nav buttons) and assert it STAYS on Section 04!
+    # Click Ask-the-Data first starter button (button[4] after the 4 nav buttons) and assert it STAYS on Bonus & Ask Data!
     at.button[4].click().run()
     assert not at.exception, f"Ask-the-Data button click raised exceptions: {at.exception}"
-    assert at.session_state["active_tab"] == "04 \u00b7 Bonus Lab & Ask Data", "Tab reset after chat click!"
+    assert at.session_state["active_tab"] == "Bonus & Ask Data", "Tab reset after chat click!"
 
-    # Back to Light Mode & Tab 01 filters
+    # Back to Light Mode & Overview filters
     at.toggle[0].set_value(False).run()
     at.button[0].click().run()
     at.selectbox[0].set_value("All 16 Weeks").run()
