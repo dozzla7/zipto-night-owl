@@ -56,6 +56,7 @@ def diff_means_stats(treat: np.ndarray, ctrl: np.ndarray, is_prop: bool = False)
 
 def main():
     orders = pd.read_parquet(PROC_DIR / "orders_delivered.parquet")
+    store_nights = pd.read_parquet(PROC_DIR / "store_nights.parquet")
     customers = pd.read_csv(RAW_DIR / "customers.csv", dtype=str)
     exp = pd.read_csv(RAW_DIR / "experiment_assignment.csv", dtype=str)
 
@@ -250,6 +251,91 @@ def main():
             "night_var_cm": diff_means_stats(u_tier.loc[tm, "night_var_cm"].to_numpy(), u_tier.loc[cm_, "night_var_cm"].to_numpy()),
         }
 
+    # Counterfactual: scale each city's Control arm to 100% of assigned users
+    # Simple scale-up assuming unchanged behaviour and no orders moving between cities.
+    post_night_all = post[post["is_night"]]
+    actual_night_full_cm_8w = float(
+        post_night_all["cm_variable"].sum() - store_nights["night_store_cost"].sum()
+    )
+    ctrl_all_users = users[c_mask]
+    overall_ctrl_orders = float(ctrl_all_users["night_orders"].sum())
+    overall_ctrl_var_cm = float(ctrl_all_users["night_var_cm"].sum())
+    overall_ctrl_var_cm_per_order = overall_ctrl_var_cm / overall_ctrl_orders
+    overall_breakeven_sn = 2300.0 / overall_ctrl_var_cm_per_order
+
+    city_recs = {
+        "Bengaluru": "Keep Open · Charge ₹25 Fee",
+        "Mumbai": "Borderline · Review Date / Target >37.1",
+        "Gurugram": "Pause Night",
+        "Hyderabad": "Pause Night",
+    }
+    cf_cities = {}
+    for city in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]:
+        u_city = users[users["city"] == city]
+        ctrl_city = u_city[u_city["experiment_group"] == "control"]
+        n_all = int(len(u_city))
+        n_ctrl = int(len(ctrl_city))
+        scale = n_all / n_ctrl
+        ctrl_ord = float(ctrl_city["night_orders"].sum())
+        ctrl_vcm = float(ctrl_city["night_var_cm"].sum())
+        sc_ord = ctrl_ord * scale
+        sc_vcm = ctrl_vcm * scale
+        c_sn = int((store_nights["city"] == city).sum())
+        c_cost = float(store_nights.loc[store_nights["city"] == city, "night_store_cost"].sum())
+        sc_fcm = sc_vcm - c_cost
+        vcm_per_ord = ctrl_vcm / ctrl_ord if ctrl_ord > 0 else 0.0
+        cf_cities[city] = {
+            "n_all_users": n_all,
+            "n_control_users": n_ctrl,
+            "scale_factor": float(scale),
+            "control_orders": ctrl_ord,
+            "control_var_cm": ctrl_vcm,
+            "scaled_orders": float(sc_ord),
+            "store_nights": c_sn,
+            "store_cost_inr": c_cost,
+            "orders_per_store_night": float(sc_ord / c_sn),
+            "control_var_cm_per_order": float(vcm_per_ord),
+            "breakeven_orders_per_store_night": float(2300.0 / vcm_per_ord) if vcm_per_ord > 0 else None,
+            "scaled_var_cm_inr": float(sc_vcm),
+            "scaled_full_cm_inr": float(sc_fcm),
+            "scaled_full_cm_per_user": float(sc_fcm / n_all),
+            "scaled_full_cm_per_order": float(sc_fcm / sc_ord) if sc_ord > 0 else 0.0,
+            "recommendation": city_recs[city],
+        }
+
+    def build_scenario(city_list: list) -> dict:
+        prof = float(sum(cf_cities[c]["scaled_full_cm_inr"] for c in city_list))
+        swing = prof - actual_night_full_cm_8w
+        ord_8w = float(sum(cf_cities[c]["scaled_orders"] for c in city_list))
+        return {
+            "cities": city_list,
+            "projected_orders_8w": ord_8w,
+            "profit_8w_inr": prof,
+            "swing_vs_actual_8w_inr": swing,
+            "annualized_profit_inr": prof * (52.0 / 8.0),
+            "annualized_swing_inr": swing * (52.0 / 8.0),
+        }
+
+    counterfactual = {
+        "methodology_note": (
+            "Simple scale-up of each city's control arm to 100% of users (all_users / control_users) "
+            "minus full city night store cost; assumes unchanged behaviour and no orders moving between cities."
+        ),
+        "actual_all_cities_8w": {
+            "orders": int(len(post_night_all)),
+            "full_cm_inr": actual_night_full_cm_8w,
+            "store_cost_inr": float(store_nights["night_store_cost"].sum()),
+        },
+        "overall_control_var_cm_per_order": float(overall_ctrl_var_cm_per_order),
+        "overall_breakeven_orders_per_store_night": float(overall_breakeven_sn),
+        "by_city": cf_cities,
+        "scenarios": {
+            "bengaluru_only": build_scenario(["Bengaluru"]),
+            "bengaluru_and_mumbai": build_scenario(["Bengaluru", "Mumbai"]),
+            "all_four_cities_paid_only": build_scenario(["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]),
+        },
+    }
+
     out = {
         "randomization": {
             "n_free_delivery": n_t,
@@ -277,10 +363,13 @@ def main():
         },
         "city_subgroups": city_subgroups,
         "tier_subgroups": tier_subgroups,
+        "counterfactual_control_only": counterfactual,
     }
 
     with open(PROC_DIR / "experiment_readout.json", "w") as f:
         json.dump(out, f, indent=2)
+    with open(PROC_DIR / "scenarios.json", "w") as f:
+        json.dump(counterfactual, f, indent=2)
     users.to_parquet(PROC_DIR / "experiment_users.parquet", index=False)
 
     print("=== 1. RANDOMIZATION & SRM ===")
@@ -309,6 +398,14 @@ def main():
         print(f"  {c:10s}: orders lift={o['rel_lift_pct']:+6.2f}% (p={o['p_value']:.4g}), "
               f"varCM/user ctrl={vc['control_mean']:.2f} vs treat={vc['treatment_mean']:.2f} (p={vc['p_value']:.4g}), "
               f"fullCM/user ctrl={fc['control_mean']:.2f} vs treat={fc['treatment_mean']:.2f}")
+
+    print("\n=== 6. COUNTERFACTUAL CONTROL-ONLY SCALE-UP (100% PAID @ ₹25 FEE) ===")
+    for c, cf in cf_cities.items():
+        print(f"  {c:10s}: scaled_ord={cf['scaled_orders']:,.1f} ({cf['orders_per_store_night']:.2f}/sn, BE={cf['breakeven_orders_per_store_night']:.2f}), "
+              f"fullCM=₹{cf['scaled_full_cm_inr']:+,.0f} (₹{cf['scaled_full_cm_per_user']:+.2f}/u)")
+    for sname, sdata in counterfactual["scenarios"].items():
+        print(f"  Scenario {sname:26s}: 8w=₹{sdata['profit_8w_inr']:+,.0f}, swing=₹{sdata['swing_vs_actual_8w_inr']:+,.0f}, "
+              f"ann_swing=₹{sdata['annualized_swing_inr']:+,.0f}")
 
 
 if __name__ == "__main__":

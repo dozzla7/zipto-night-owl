@@ -29,7 +29,7 @@ plt.rcParams.update({
 })
 
 
-def make_figures(ue, exp_out, bonus, forecast_df):
+def make_figures(ue, exp_out, bonus, scenarios, forecast_df):
     # Figure 1: City Night Breakeven vs Actual Volume + Control vs Free Delivery CM
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 3.35), dpi=220)
 
@@ -93,25 +93,26 @@ def make_figures(ue, exp_out, bonus, forecast_df):
     ax1.set_xticks(pw)
     ax1.set_xticklabels([f"W{w}\n(P{w-8})" for w in wk_df["week_num"]])
     ax1.set_ylabel("Night Orders Lift vs. Control (%)")
-    ax1.set_title("Free-Delivery Novelty Decay (Slope: -4.26%/wk, p=0.002)")
+    ax1.set_title("Free-Delivery Novelty Trend (Slope: -4.26%/wk, p=0.002)")
     ax1.set_ylim(-14, 48)
     ax1.legend(fontsize=8, loc="upper right")
 
-    ctrl_cm = [exp_out["city_subgroups"][c]["night_full_cm"]["control_mean"] for c in cities]
+    cf_cities = scenarios["by_city"]
+    ctrl_only_cm = [cf_cities[c]["scaled_full_cm_per_user"] for c in cities]
     treat_cm = [exp_out["city_subgroups"][c]["night_full_cm"]["treatment_mean"] for c in cities]
     xc = np.arange(len(cities))
-    ax2.bar(xc - 0.18, ctrl_cm, width=0.35, label="Control (₹25 Fee)", color="#0f766e")
-    ax2.bar(xc + 0.18, treat_cm, width=0.35, label="Free Delivery (₹0 Fee)", color="#dc2626")
+    ax2.bar(xc - 0.18, ctrl_only_cm, width=0.35, label="Control-Only Scaled (Full Store Cost)", color="#0f766e")
+    ax2.bar(xc + 0.18, treat_cm, width=0.35, label="Free Delivery (Shared Store Cost)", color="#dc2626")
     ax2.axhline(0, color="black", linewidth=0.8)
     for i in range(len(cities)):
-        ax2.text(i - 0.18, ctrl_cm[i] + (1.5 if ctrl_cm[i] >= 0 else -4.5), f"₹{ctrl_cm[i]:+.1f}", ha="center", fontsize=8)
+        ax2.text(i - 0.18, ctrl_only_cm[i] + (1.5 if ctrl_only_cm[i] >= 0 else -4.5), f"₹{ctrl_only_cm[i]:+.1f}", ha="center", fontsize=8)
         ax2.text(i + 0.18, treat_cm[i] - 4.5, f"₹{treat_cm[i]:+.1f}", ha="center", fontsize=8)
     ax2.set_xticks(xc)
     ax2.set_xticklabels(cities)
     ax2.set_ylabel("Night Full CM / Assigned User (₹)")
-    ax2.set_title("Experiment Night Profit / User by City")
-    ax2.set_ylim(-56, 16)
-    ax2.legend(fontsize=8, loc="lower right")
+    ax2.set_title("Control-Only vs. Free Deliv CM / User", fontsize=10.8)
+    ax2.set_ylim(-58, 22)
+    ax2.legend(fontsize=7.2, loc="upper right")
 
     fig.tight_layout()
     fig.savefig(FIG_DIR / "fig2_experiment_novelty.png")
@@ -149,34 +150,48 @@ def make_figures(ue, exp_out, bonus, forecast_df):
     plt.close(fig)
 
 
-def build_cfo_memo_section() -> str:
-    return """
+def build_cfo_memo_section(scenarios: dict) -> str:
+    cf = scenarios["by_city"]
+    sc_blr = scenarios["scenarios"]["bengaluru_only"]
+    sc_bm = scenarios["scenarios"]["bengaluru_and_mumbai"]
+    actual_cm = scenarios["actual_all_cities_8w"]["full_cm_inr"]
+
+    def fmt_lakh(v: float) -> str:
+        s = "+" if v > 0 else ("-" if v < 0 else "")
+        return f"{s}₹{abs(v)/1e5:.2f}L"
+
+    def fmt_rs(v: float) -> str:
+        s = "+" if v > 0 else ("-" if v < 0 else "")
+        return f"{s}₹{abs(v):,.0f}"
+
+    blr_c, mum_c, gur_c, hyd_c = cf["Bengaluru"], cf["Mumbai"], cf["Gurugram"], cf["Hyderabad"]
+    return f"""
 <div class="memo-page">
   <div class="memo-header">
     <div>
       <div class="eyebrow">EXECUTIVE DECISION MEMO · ZIPPTO NIGHT OWL (00:00–04:00 IST)</div>
-      <h1>Keep Bengaluru &amp; Mumbai Paid-Only; Pause Gurugram &amp; Hyderabad</h1>
+      <h1>Keep Bengaluru Paid-Only; Mumbai Borderline; Pause Gurugram &amp; Hyderabad</h1>
     </div>
     <div class="memo-meta">
       <b>To:</b> Chief Financial Officer &amp; VP Growth<br>
       <b>From:</b> Data Analytics<br>
-      <b>Date:</b> 22 Dec 2026 (8-Week Post-Launch Audit)
+      <b>Date:</b> 27 Dec 2026 (8-Week Post-Launch Audit)
     </div>
   </div>
 
   <div class="decision-banner">
-    <b>Decision:</b> <b>End the ₹0 night free-delivery waiver immediately</b> across all cities, <b>keep Night Owl running in Bengaluru and Mumbai at the standard ₹25 delivery fee</b>, and <b>suspend night hours in Gurugram and Hyderabad</b> (or test consolidating 4 stores → 1–2 hub stores per city). Executed now, this flips Night Owl from a <b>-₹6.32L 8-week loss</b> to an estimated <b>+₹0.71L 8-week profit (+₹45.7L annualized swing)</b>.
+    <b>Decision:</b> <b>End the ₹0 night free-delivery waiver immediately</b> across all cities. <b>Keep Bengaluru open at the ₹25 delivery fee</b> ({fmt_rs(sc_blr['profit_8w_inr'])} / 8w; <b>{fmt_lakh(sc_blr['swing_vs_actual_8w_inr'])} swing</b> vs actual {fmt_lakh(actual_cm)}, <b>{fmt_lakh(sc_blr['annualized_swing_inr'])} annualized</b>). Treat <b>Mumbai as borderline</b> ({fmt_rs(mum_c['scaled_full_cm_inr'])} / 8w; BLR+MUM = <b>{fmt_rs(sc_bm['profit_8w_inr'])} / 8w</b>, {fmt_lakh(sc_bm['swing_vs_actual_8w_inr'])} swing): keep only with a target <b>&gt;37.1 orders/store-night</b> and a 4-week review date. <b>Pause Gurugram &amp; Hyderabad</b> (or test 1–2 hub stores). <i>Simple Control-only scale-up assumes unchanged behaviour and no orders moving between cities.</i>
   </div>
 
   <h3>Three Pieces of Quantitative Evidence</h3>
   <div class="evidence-grid">
     <div class="ev-card">
-      <div class="ev-title">1 · Variable margins are healthy (+₹48.71/order); volume density &amp; ₹0 delivery cause 100% of losses</div>
-      <p>Across 29,343 cleaned night orders, net revenue (₹113.71) easily covers rider pay (₹58.00) and packaging (₹7.00), yielding <b>+₹48.71 variable contribution margin per order</b>. Losses (-₹21.52/order; -₹6.32L total) come from the ₹2,300/store-night fixed cost (₹20.61L across 896 store-nights). At the ₹25 delivery fee (<b>Control</b>, ₹61.99 var CM/order), store break-even is <b>37.1 orders/store-night</b>: <b>Bengaluru (45.0)</b> and <b>Mumbai (40.1)</b> are already profitable (<b>+₹7.03</b> and <b>+₹2.80</b> full CM/user), while <b>Gurugram (23.4)</b> and <b>Hyderabad (22.6)</b> sit at half break-even and generate <b>84% of total night losses (-₹5.29L)</b>.</p>
+      <div class="ev-title">1 · Variable margins are healthy (+₹48.71/order); density &amp; ₹0 delivery drive losses</div>
+      <p>Across 29,343 cleaned night orders, net revenue (₹113.71) covers rider pay (₹58.00) and packaging (₹7.00), yielding <b>+₹48.71 variable CM/order</b>. Losses (-₹21.52/order; -₹6.32L total) come from ₹2,300/store-night fixed rent (₹20.61L across 896 store-nights). Raw per-order cost allocation splits rent across <i>both</i> arms, making Control look cheaper due to free-delivery volume. Scaling each city's Control arm to 100% of users minus full city store cost (~<b>37.1 orders/store-night</b> break-even): <b>Bengaluru ({blr_c['orders_per_store_night']:.1f}/sn, {fmt_rs(blr_c['scaled_full_cm_inr'])})</b> clears break-even, <b>Mumbai ({mum_c['orders_per_store_night']:.1f}/sn, {fmt_rs(mum_c['scaled_full_cm_inr'])})</b> is borderline, while <b>Gurugram ({gur_c['orders_per_store_night']:.1f}/sn, {fmt_rs(gur_c['scaled_full_cm_inr'])})</b> and <b>Hyderabad ({hyd_c['orders_per_store_night']:.1f}/sn, {fmt_rs(hyd_c['scaled_full_cm_inr'])})</b> sit well below break-even (84% of actual losses).</p>
     </div>
     <div class="ev-card">
-      <div class="ev-title">2 · Free delivery burns ₹5.19L (82% of losses) for a novelty bump that hits zero by Week 8</div>
-      <p>In the 42,000-user RCT, <code>free_delivery</code> lifted night orders by <b>+14.85%</b> (0.7467 vs 0.6501/user, p=1.66e-10) but destroyed <b>-30.96%</b> of variable CM/user (₹27.82 vs ₹40.30, p=5.5e-48) and <b>-₹19.17/user</b> in full CM. Crucially, the lift was pure novelty: <b>+36.6%</b> in Post-Week 1 decayed at <b>-4.26%/week</b> (R²=0.81, p=0.002) to <b>-0.03% in Week 8 (p=0.994)</b>. Even without the waiver, 85.7% of night users repeat (83.3% in Control).</p>
+      <div class="ev-title">2 · Free delivery burns ₹5.19L (82% of losses); lift faded to about zero in Week 16</div>
+      <p>In the 42,000-user RCT, <code>free_delivery</code> lifted night orders by <b>+14.85%</b> (0.7467 vs 0.6501/user, p=1.66e-10) but destroyed <b>-30.96%</b> of variable CM/user (₹27.82 vs ₹40.30, p=5.5e-48) and <b>-₹19.17/user</b> in shared-cost full CM. Weekly lift faded from <b>+36.6%</b> in Post-Week 1 (slope <b>-4.26%/week</b>, R²=0.81, p=0.002) to <b>+7.5% in Week 15</b> and <b>-0.03% in Week 16 (p=0.994)</b>; more weeks are needed to confirm. Even without the waiver, 83.3% of Control night users repeat (85.7% overall).</p>
     </div>
     <div class="ev-card">
       <div class="ev-title">3 · Growth's "daytime habit halo" is refuted by both the RCT and Difference-in-Differences</div>
@@ -188,66 +203,67 @@ def build_cfo_memo_section() -> str:
     <thead>
       <tr>
         <th>City (4 Night Stores Each)</th>
-        <th>Night Orders (8w)</th>
-        <th>Orders / Store-Night</th>
-        <th>Full CM / Order (All)</th>
-        <th>Control Full CM / User (₹25 Fee)</th>
-        <th>Free Deliv Full CM / User (₹0 Fee)</th>
+        <th>Actual Night Orders (8w)</th>
+        <th>Full CM / Order (Actual)</th>
+        <th>Control-Only Ord / Store-Night</th>
+        <th>Control-Only 8w CM (Full Cost)</th>
+        <th>Control-Only CM / User</th>
         <th>Recommended Action</th>
       </tr>
     </thead>
     <tbody>
-      <tr><td><b>Bengaluru</b></td><td>10,070</td><td>45.0</td><td>-₹1.77</td><td class="pos">+₹7.03</td><td class="neg">-₹9.36</td><td><b>Keep Open · Charge ₹25 Fee</b></td></tr>
-      <tr><td><b>Mumbai</b></td><td>8,973</td><td>40.1</td><td>-₹9.41</td><td class="pos">+₹2.80</td><td class="neg">-₹15.96</td><td><b>Keep Open · Charge ₹25 Fee</b></td></tr>
-      <tr><td><b>Gurugram</b></td><td>5,239</td><td>23.4</td><td class="neg">-₹50.65</td><td class="neg">-₹23.32</td><td class="neg">-₹47.41</td><td><b>Pause Night / Test 1–2 Hub Stores</b></td></tr>
-      <tr><td><b>Hyderabad</b></td><td>5,061</td><td>22.6</td><td class="neg">-₹52.14</td><td class="neg">-₹24.66</td><td class="neg">-₹46.12</td><td><b>Pause Night / Test 1–2 Hub Stores</b></td></tr>
+      <tr><td><b>Bengaluru</b></td><td>10,070</td><td>-₹1.77</td><td class="pos">{blr_c['orders_per_store_night']:.1f}</td><td class="pos">{fmt_rs(blr_c['scaled_full_cm_inr'])}</td><td class="pos">{fmt_rs(blr_c['scaled_full_cm_per_user']) if abs(blr_c['scaled_full_cm_per_user'])>=100 else f"{blr_c['scaled_full_cm_per_user']:+.2f}".replace("+", "+₹").replace("-", "-₹")}</td><td><b>Keep Open · Charge ₹25 Fee</b></td></tr>
+      <tr><td><b>Mumbai</b></td><td>8,973</td><td>-₹9.41</td><td>{mum_c['orders_per_store_night']:.1f}</td><td class="neg">{fmt_rs(mum_c['scaled_full_cm_inr'])}</td><td class="neg">{f"{mum_c['scaled_full_cm_per_user']:+.2f}".replace("+", "+₹").replace("-", "-₹")}</td><td><b>Borderline · Target &gt;37.1 &amp; Review Date</b></td></tr>
+      <tr><td><b>Gurugram</b></td><td>5,239</td><td class="neg">-₹50.65</td><td class="neg">{gur_c['orders_per_store_night']:.1f}</td><td class="neg">{fmt_rs(gur_c['scaled_full_cm_inr'])}</td><td class="neg">{f"{gur_c['scaled_full_cm_per_user']:+.2f}".replace("+", "+₹").replace("-", "-₹")}</td><td><b>Pause Night / Test 1–2 Hub Stores</b></td></tr>
+      <tr><td><b>Hyderabad</b></td><td>5,061</td><td class="neg">-₹52.14</td><td class="neg">{hyd_c['orders_per_store_night']:.1f}</td><td class="neg">{fmt_rs(hyd_c['scaled_full_cm_inr'])}</td><td class="neg">{f"{hyd_c['scaled_full_cm_per_user']:+.2f}".replace("+", "+₹").replace("-", "-₹")}</td><td><b>Pause Night / Test 1–2 Hub Stores</b></td></tr>
     </tbody>
   </table>
 
   <h3>Key Risks &amp; Guardrails</h3>
   <ul class="tight-list">
-    <li><b>Churn / Competitor Defection on Fee Re-introduction:</b> Removing ₹0 delivery for the 50% treatment arm may cause short-term drop-off (~13% based on Control baseline). <i>Mitigation:</i> Offer a <b>₹599+ basket threshold</b> for free night delivery instead of blanket waivers, and sunset <code>NIGHT15</code> (₹59.82 avg discount, eroding ₹13.16 margin/order).</li>
-    <li><b>Refund Drag &amp; Rider Supply Interference (SUTVA):</b> Night refund rate is 50% higher than day (2.72% vs 1.81% GMV), pushing true night CM ~₹2.84–₹12.92/order lower; also, treatment/control share riders in the same dark stores, which may slightly overstate or understate Control volume when scaled 100%. <i>Mitigation:</i> Audit night cold-chain/picking QA and track Bengaluru/Mumbai Control cohort margin weekly for 4 weeks.</li>
-    <li><b>Brand Exit Risk in Gurugram &amp; Hyderabad:</b> Demand is forecast flat at ~22–23 orders/store-night over Weeks 17–20. If local presence is strategically required, consolidate to <b>1–2 central hub stores</b> per city (doubling density to ~45/store-night) only if 15-min SLA (currently 80.3%) holds above 75%.</li>
+    <li><b>Scale-Up Assumption &amp; Churn Risk:</b> Control-only figures are a simple scale-up assuming unchanged behaviour and no orders moving between cities. Removing ₹0 delivery may trigger short-term churn (~13% based on 8-week Control vs Treatment). <i>Mitigation:</i> Offer a <b>₹599+ basket threshold</b> instead of blanket waivers, sunset <code>NIGHT15</code> (₹59.82 avg discount, eroding ₹13.16 margin/order), and hold Mumbai to a <b>&gt;37.1 orders/store-night</b> target at a 4-week review date.</li>
+    <li><b>Refund Drag &amp; Rider Supply Interference (SUTVA):</b> Night refund rate is 50% higher than day (2.72% vs 1.81% GMV), pushing true night CM ~₹2.84–₹12.92/order lower; shared riders across arms can also create mild interference when scaled to 100%. <i>Mitigation:</i> Audit night picking/cold-chain QA and track Bengaluru &amp; Mumbai margin weekly for 4 weeks.</li>
+    <li><b>Brand Exit Risk in Gurugram &amp; Hyderabad:</b> Demand is forecast flat at ~22–23 orders/store-night over Weeks 17–20. If presence is strategically required, test consolidating 4 stores → <b>1–2 hub stores</b> per city only if 15-min SLA (currently 80.3%) stays above 75%.</li>
   </ul>
 </div>
 """
 
 
-def build_full_report_html(dq, q1_12, ue, exp_out, bonus) -> str:
+def build_full_report_html(dq, q1_12, ue, exp_out, bonus, scenarios) -> str:
     css = """
     <style>
-      @page { size: A4; margin: 13mm 14mm; }
-      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; line-height: 1.42; font-size: 9.5pt; margin: 0; }
-      h1 { font-size: 16pt; margin: 2px 0 6px 0; color: #0f172a; }
-      h2 { font-size: 13pt; margin: 18px 0 8px 0; padding-bottom: 4px; border-bottom: 2px solid #0f766e; color: #0f172a; }
-      h3 { font-size: 10.5pt; margin: 10px 0 5px 0; color: #0f766e; }
-      p { margin: 4px 0 7px 0; }
-      code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-size: 8.5pt; }
+      @page { size: A4; margin: 10.5mm 12.5mm; }
+      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; line-height: 1.38; font-size: 9.1pt; margin: 0; }
+      h1 { font-size: 14.5pt; margin: 2px 0 4px 0; color: #0f172a; }
+      h2 { font-size: 12.5pt; margin: 16px 0 7px 0; padding-bottom: 4px; border-bottom: 2px solid #0f766e; color: #0f172a; }
+      h3 { font-size: 9.9pt; margin: 8px 0 4px 0; color: #0f766e; }
+      p { margin: 3px 0 5px 0; }
+      code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-size: 8.2pt; }
       pre { background: #f8fafc; border: 1px solid #e2e8f0; padding: 4px 6px; border-radius: 4px; font-size: 6.9pt; line-height: 1.28; white-space: pre-wrap; margin: 2px 0; }
       tr { page-break-inside: avoid; break-inside: avoid; }
       .memo-page { page-break-after: always; }
-      .memo-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 9px; }
-      .eyebrow { font-size: 8pt; font-weight: 700; letter-spacing: 0.06em; color: #0f766e; }
-      .memo-meta { text-align: right; font-size: 8.2pt; color: #334155; min-width: 205px; }
-      .decision-banner { background: #f0fdfa; border-left: 4px solid #0f766e; padding: 8px 10px; border-radius: 4px; margin-bottom: 9px; font-size: 9.2pt; }
-      .evidence-grid { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 9px; }
-      .ev-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 6px 9px; }
-      .ev-title { font-weight: 700; color: #0f172a; margin-bottom: 2px; font-size: 9.3pt; }
-      table { width: 100%; border-collapse: collapse; margin: 7px 0 10px 0; font-size: 8.4pt; }
-      th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; }
+      .memo-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 7px; }
+      .eyebrow { font-size: 7.7pt; font-weight: 700; letter-spacing: 0.06em; color: #0f766e; }
+      .memo-meta { text-align: right; font-size: 7.9pt; color: #334155; min-width: 195px; }
+      .decision-banner { background: #f0fdfa; border-left: 4px solid #0f766e; padding: 6px 9px; border-radius: 4px; margin-bottom: 7px; font-size: 8.6pt; line-height: 1.36; }
+      .evidence-grid { display: grid; grid-template-columns: 1fr; gap: 5px; margin-bottom: 7px; }
+      .ev-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 5px 8px; }
+      .ev-card p { font-size: 8.45pt; line-height: 1.34; margin: 2px 0 1px 0; }
+      .ev-title { font-weight: 700; color: #0f172a; margin-bottom: 2px; font-size: 8.9pt; }
+      table { width: 100%; border-collapse: collapse; margin: 6px 0 8px 0; font-size: 8.2pt; }
+      th, td { border: 1px solid #cbd5e1; padding: 3.5px 5px; text-align: left; }
       th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
-      .compact-tbl { font-size: 8.2pt; }
+      .compact-tbl { font-size: 7.85pt; }
       .pos { color: #0f766e; font-weight: 700; }
       .neg { color: #dc2626; font-weight: 700; }
-      .tight-list { margin: 4px 0 0 16px; padding: 0; }
-      .tight-list li { margin-bottom: 4px; font-size: 8.8pt; }
+      .tight-list { margin: 3px 0 0 15px; padding: 0; }
+      .tight-list li { margin-bottom: 3px; font-size: 8.25pt; line-height: 1.33; }
       img.fig { width: 100%; border: 1px solid #e2e8f0; border-radius: 5px; margin: 6px 0 10px 0; }
       .section-break { page-break-before: always; }
     </style>
     """
 
-    memo_html = build_cfo_memo_section()
+    memo_html = build_cfo_memo_section(scenarios)
 
     # M1 Data Quality
     m1_html = f"""
@@ -345,7 +361,7 @@ def build_full_report_html(dq, q1_12, ue, exp_out, bonus) -> str:
       <thead><tr><th>ITT Metric (per Assigned User)</th><th>Control</th><th>Free Delivery</th><th>% Lift</th><th>95% CI (Diff)</th><th>p-value</th></tr></thead>
       <tbody>{itt_rows_html}</tbody>
     </table>
-    <p><b>Could the experiment result be wrong? (Validity Threats):</b> (1) <i>Network / Rider-Supply Interference (SUTVA):</i> Control and Treatment share the same 240 riders; higher treatment demand in Weeks 1–2 could slightly congest shared riders, though on-time % was identical (~80.3%). (2) <i>Selection bias in conditional metrics:</i> Comparing AOV or repeat rate only among converters mixes treatment effect with compositional selection, so we rely on ITT per assigned user. (3) <i>Novelty &amp; horizon:</i> Running a simple 8-week average (+14.85%) without time decomposition hides the decay to 0% in Week 8.</p>
+    <p><b>Could the experiment result be wrong? (Validity Threats):</b> (1) <i>Network / Rider-Supply Interference (SUTVA):</i> Control and Treatment share the same 240 riders; higher treatment demand in Weeks 1–2 could slightly congest shared riders, though on-time % was identical (~80.3%). (2) <i>Shared fixed-cost allocation:</i> Per-order store rent was split across both arms, so free-delivery volume made Control's allocated cost share cheaper; our Control-only scale-up removes that dilution (simple scale-up assuming unchanged behaviour and no orders moving between cities). (3) <i>Selection bias in conditional metrics:</i> Comparing AOV or repeat rate only among converters mixes treatment effect with compositional selection, so we rely on ITT per assigned user. (4) <i>Novelty &amp; horizon:</i> Lift faded from +36.6% (Week 9) to +7.5% (Week 15) and -0.03% (Week 16) — about zero in the final week; more weeks are needed to confirm.</p>
     """
 
     # Bonus + M7 AI Judgment
@@ -362,7 +378,7 @@ def build_full_report_html(dq, q1_12, ue, exp_out, bonus) -> str:
       <tbody>
         <tr><td><b>Where AI Helped</b></td><td>Rapidly scaffolded the raw audit profiler, SQLite query templates, vectorized CUPED/HC1 robust standard error code, Streamlit multi-tab layout, and high-DPI chart scripts—cutting boilerplate build time by &gt;70%.</td></tr>
         <tr><td><b>How We Checked Every Output</b></td><td>(1) Cross-checked all 12 SQLite queries against independent pandas aggregations (asserting exact match); (2) Verified UTC→IST conversion via zero pre-launch night orders; (3) Reconciled 100% of refunds and ₹20.61L store-night fixed costs; (4) Added automated <code>AppTest</code> + query latency tests.</td></tr>
-        <tr><td><b>Real AI Mistakes Caught</b></td><td><b>1. SQLite Query Plan Hang:</b> Initial AI-generated NL-to-SQL joined <code>experiment_assignment</code> directly onto <code>orders_delivered</code> while indexing <code>(since_launch, is_night, city)</code>; SQLite chose the wrong index and hung for &gt;60s. Profiling caught it and refactoring to a CTE pre-aggregation cut latency to <b>0.45s</b>.<br><b>2. Refund &amp; Duplicate Trap:</b> Initial assumptions expected identical <code>order_id</code>s for refunds and exact-row deduplication. Deep profiling uncovered the <code>-R</code> refund suffix (plus 1,357 night refunds timestamped in daytime!) and 2,569 non-exact duplicates differing only in raw city spelling/UTC format—preventing major errors in Q1, Q9, and Q10.</td></tr>
+        <tr><td><b>Real AI Mistakes Caught</b></td><td><b>1. Shared Fixed-Cost Dilution:</b> Initial experiment readouts compared Control's per-user full CM after splitting ₹2,300/store-night across <i>both</i> arms, making Mumbai look profitable (+₹2.80/user). Re-modeling Control alone at 100% scale with full city store cost revealed Mumbai is actually borderline (-₹6,086 / 8w; 36.7 vs ~37.1 break-even).<br><b>2. Refund &amp; Duplicate Trap:</b> Initial assumptions expected identical <code>order_id</code>s for refunds and exact-row deduplication. Deep profiling uncovered the <code>-R</code> refund suffix (plus 1,357 night refunds timestamped in daytime!) and 2,569 non-exact duplicates differing only in raw city spelling/UTC format—preventing major errors in Q1, Q9, and Q10.</td></tr>
       </tbody>
     </table>
     """
@@ -386,10 +402,12 @@ def main():
         exp_out = json.load(f)
     with open(PROC_DIR / "bonus_and_robustness.json") as f:
         bonus = json.load(f)
+    with open(PROC_DIR / "scenarios.json") as f:
+        scenarios = json.load(f)
     forecast_df = pd.read_parquet(PROC_DIR / "night_demand_forecast.parquet")
 
-    make_figures(ue, exp_out, bonus, forecast_df)
-    build_full_report_html(dq, q1_12, ue, exp_out, bonus)
+    make_figures(ue, exp_out, bonus, scenarios, forecast_df)
+    build_full_report_html(dq, q1_12, ue, exp_out, bonus, scenarios)
 
 
 if __name__ == "__main__":

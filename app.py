@@ -5,7 +5,7 @@ Adapted to the React Bits Pro Dashboard 15 visual language:
 - Unified Performance card combining hairline-divided KPI cells + monochrome ink bar chart
 - Asymmetric bottom grid: semantic row-tinted City/Store log + ranked Unit Economics / Break-Even progress bars
 - Full Light Mode & Dark Mode parity across all controls, tables, and Altair charts
-- Complete M1-M7, Q1-Q12, A/B Experiment, Bonus Halo/Forecast, and Ask-the-Data SQLite functionality
+- Complete M1-M7, Q1-Q12, A/B Experiment, and Bonus Halo/Forecast functionality
 """
 import gc
 import html as html_lib
@@ -15,12 +15,6 @@ import numpy as np
 import pandas as pd
 import altair as alt
 import streamlit as st
-
-from src.nl_sql_chat import (
-    STARTER_QUESTIONS,
-    build_analytics_sqlite_conn,
-    generate_sql_and_answer,
-)
 
 PROC_DIR = Path("data/processed")
 RAW_DIR = Path("1797833337810-zippto_night_owl_v1.1(1)")
@@ -35,7 +29,7 @@ TAB_OPTIONS = [
     "Overview",
     "Experiment",
     "Audit & 12 Qs",
-    "Bonus & Ask",
+    "Bonus",
 ]
 
 
@@ -141,7 +135,7 @@ def inject_theme_css(p: dict):
             color: var(--muted) !important;
             font-size: 0.78rem !important;
         }}
-        /* Selectboxes, Multiselects & Chat Input — Crisp 1px Hairline Cloud & Local Parity */
+        /* Selectboxes & Multiselects — Crisp 1px Hairline Cloud & Local Parity */
         div[data-testid="stSelectbox"] [data-baseweb="select"],
         div[data-testid="stSelectbox"] [data-baseweb="select"] > div,
         div[data-testid="stSelectbox"] [data-baseweb="select"] > div > div,
@@ -218,41 +212,7 @@ def inject_theme_css(p: dict):
             background-color: var(--surface-alt) !important;
             color: var(--text) !important;
         }}
-        [data-testid="stBottom"],
-        [data-testid="stBottom"] > div,
-        [data-testid="stBottomBlockContainer"],
-        [data-testid="stChatInput"],
-        [data-testid="stChatInput"] form {{
-            background-color: var(--bg) !important;
-            border-top-color: var(--border) !important;
-        }}
-        [data-testid="stChatInput"] > div {{
-            background-color: var(--surface) !important;
-            border: 1px solid var(--border-hex) !important;
-            border-radius: 10px !important;
-        }}
-        [data-testid="stChatInput"] textarea {{
-            background-color: transparent !important;
-            color: var(--text) !important;
-            -webkit-text-fill-color: var(--text) !important;
-        }}
-        [data-testid="stChatInput"] textarea::placeholder {{
-            color: var(--muted) !important;
-            -webkit-text-fill-color: var(--muted) !important;
-            opacity: 1 !important;
-        }}
-        [data-testid="stChatInputSubmitButton"],
-        [data-testid="stChatInput"] button {{
-            background-color: var(--surface-alt) !important;
-            color: var(--text) !important;
-            border: 1px solid var(--border-hex) !important;
-            border-radius: 8px !important;
-        }}
-        [data-testid="stChatInput"] button svg {{
-            fill: var(--text) !important;
-            color: var(--text) !important;
-        }}
-        /* Segmented Navigation & Starter Buttons — Flat 10px Hairline Style */
+        /* Segmented Navigation Buttons — Flat 10px Hairline Style */
         button[kind="primary"] {{
             background-color: var(--surface-badge) !important;
             color: var(--text) !important;
@@ -322,7 +282,7 @@ def inject_theme_css(p: dict):
         div[data-testid="stRadio"] label:has(input:checked) > div:first-child > div {{
             background-color: var(--inv-text) !important;
         }}
-        /* Hairline Expanders & Chat Cards */
+        /* Hairline Expanders */
         [data-testid="stExpander"] {{
             background-color: var(--surface) !important;
             border: 1px solid var(--border-hex) !important;
@@ -352,12 +312,6 @@ def inject_theme_css(p: dict):
             color: var(--text) !important;
             border-color: var(--border-hex) !important;
             border-radius: 8px !important;
-        }}
-        [data-testid="stChatMessage"] {{
-            background-color: var(--surface) !important;
-            border: 1px solid var(--border-hex) !important;
-            border-radius: 10px !important;
-            padding: 0.75rem 1rem !important;
         }}
         [data-testid="stVegaLiteChart"] {{
             background: transparent !important;
@@ -784,13 +738,10 @@ def load_all_data():
         exp_out = json.load(f)
     with open(PROC_DIR / "bonus_and_robustness.json") as f:
         bonus = json.load(f)
+    with open(PROC_DIR / "scenarios.json") as f:
+        scenarios = json.load(f)
     gc.collect()
-    return orders, store_nights, stores_dim, forecast_daily, dq_audit, q1_12, ue, exp_out, bonus
-
-
-@st.cache_resource
-def get_sqlite_conn():
-    return build_analytics_sqlite_conn()
+    return orders, store_nights, stores_dim, forecast_daily, dq_audit, q1_12, ue, exp_out, bonus, scenarios
 
 
 def fmt_inr_compact(val: float) -> str:
@@ -892,7 +843,7 @@ def sql_df_formats(df: pd.DataFrame):
     return fmt_map, right_cols, margin_cols
 
 
-orders_df, store_nights_df, stores_dim, forecast_daily, dq_audit, q1_12, ue, exp_out, bonus = load_all_data()
+orders_df, store_nights_df, stores_dim, forecast_daily, dq_audit, q1_12, ue, exp_out, bonus, scenarios = load_all_data()
 
 # --- Dashboard 15 Top Header + Segmented Section Navigation ---
 h_left, h_nav, h_mode = st.columns([1.65, 4.15, 0.72])
@@ -922,7 +873,7 @@ with h_nav:
             tab_lbl,
             key=f"nav_btn_{idx}",
             type="primary" if is_active else "secondary",
-            use_container_width=True,
+            width="stretch",
         ):
             st.session_state["active_tab"] = tab_lbl
             st.rerun()
@@ -930,10 +881,13 @@ with h_nav:
 active_tab = st.session_state["active_tab"]
 
 # --- Compact Decision Hairline Strip ---
+sc_blr = scenarios["scenarios"]["bengaluru_only"]
+sc_bm = scenarios["scenarios"]["bengaluru_and_mumbai"]
+cf_city = scenarios["by_city"]
 st.markdown(
     f"""
     <div class="verdict-line">
-      <span><b>Executive Decision:</b> Variable night margins are positive (<b>+₹48.71/ord</b>), yet fixed store rent turns Night Owl to <b style="color:{pal['neg_text']}">-₹21.52/ord (-₹6.32 L / 8w)</b>. Keep <b>Bengaluru &amp; Mumbai</b> at the ₹25 fee (Control profitable) and pause <b>Gurugram &amp; Hyderabad</b>.</span>
+      <span><b>Executive Decision:</b> Night Owl loses <b style="color:{pal['neg_text']}">-₹21.52/ord ({fmt_inr_compact(scenarios['actual_all_cities_8w']['full_cm_inr'])} / 8w)</b> despite positive variable margin (<b>+₹48.71/ord</b>). End ₹0 free delivery: <b>keep Bengaluru</b> ({fmt_inr_compact(sc_blr['profit_8w_inr'])} / 8w), treat <b>Mumbai as borderline</b> (keep only with a &gt;37.1 orders/store-night target &amp; review date; {fmt_inr_compact(cf_city['Mumbai']['scaled_full_cm_inr'])}), and <b>pause Gurugram &amp; Hyderabad</b>.</span>
       <span class="id-badge">316,981 delivered · 42,000 users</span>
     </div>
     """,
@@ -1185,7 +1139,7 @@ if active_tab == TAB_OPTIONS[0]:
                 rev_spec = style_altair(ch_rev, pal).to_dict()
                 rev_spec.pop("datasets", None)
                 rev_spec["data"] = {"values": plot_df.to_dict(orient="records")}
-                st.vega_lite_chart(rev_spec, use_container_width=True, key=f"d15_rev_{dark_mode}_{n_orders}_{len(plot_df)}")
+                st.vega_lite_chart(rev_spec, width="stretch", key=f"d15_rev_{dark_mode}_{n_orders}_{len(plot_df)}")
 
             elif perf_chart_mode == "Margin waterfall (M2)":
                 if wf_slice_opt.startswith("Night") and len(night_sub) > 0:
@@ -1253,7 +1207,7 @@ if active_tab == TAB_OPTIONS[0]:
                 wf_spec["data"] = {"values": wf_df.to_dict(orient="records")}
                 for layer in wf_spec.get("layer", []):
                     layer.pop("data", None)
-                st.vega_lite_chart(wf_spec, use_container_width=True, key=f"d15_wf_{dark_mode}_{wf_slice_opt}_{n_orders}_{sel_exp_group}")
+                st.vega_lite_chart(wf_spec, width="stretch", key=f"d15_wf_{dark_mode}_{wf_slice_opt}_{n_orders}_{sel_exp_group}")
                 st.markdown(
                     f'<div class="note-inline">Avg GMV ₹{gmv_o:.2f} − Disc ₹{disc_o:.2f} yields ₹{gm22_o:.2f} (22%) + ₹{fee_o:.2f} fee = <b>₹{net_rev_o:.2f}</b> net rev; variable CM is <b>{fmt_signed_inr(net_rev_o - rider_o - pkg_o, 2)}</b>, fixed store rent (-₹{wf_store_ord:.2f}) leaves <b>{fmt_signed_inr(cm_o, 2)}/order</b>.</div>',
                     unsafe_allow_html=True,
@@ -1285,10 +1239,24 @@ if active_tab == TAB_OPTIONS[0]:
                     if len(city_night_df) > 0
                     else sorted(sel_cities)
                 )
+                if len(city_night_df) > 0:
+                    worst_n = city_night_df.sort_values("Margin", ascending=True).iloc[0]
+                    readout_html = (
+                        f'Worst night<b>{html_lib.escape(str(worst_n["city"]))} '
+                        f'{fmt_signed_inr(float(worst_n["Margin"]), 2)}</b>'
+                    )
+                elif len(city_day_df) > 0:
+                    top_d = city_day_df.sort_values("Margin", ascending=False).iloc[0]
+                    readout_html = (
+                        f'Top day<b>{html_lib.escape(str(top_d["city"]))} '
+                        f'{fmt_signed_inr(float(top_d["Margin"]), 2)}</b>'
+                    )
+                else:
+                    readout_html = ""
                 st.markdown(
                     f'<div class="d15-chart-head" style="padding:0.2rem 0 0.35rem 0">'
                     f'<span class="d15-chart-title">Contribution margin / order by city &amp; window</span>'
-                    f'<span class="d15-chart-readout">Worst night<b>Hyderabad -₹52.14</b></span>'
+                    f'<span class="d15-chart-readout">{readout_html}</span>'
                     f'</div>',
                     unsafe_allow_html=True,
                 )
@@ -1313,7 +1281,7 @@ if active_tab == TAB_OPTIONS[0]:
                 div_spec["data"] = {"values": div_df.to_dict(orient="records")}
                 for layer in div_spec.get("layer", []):
                     layer.pop("data", None)
-                st.vega_lite_chart(div_spec, use_container_width=True, key=f"d15_div_{dark_mode}_{n_orders}_{sel_exp_group}")
+                st.vega_lite_chart(div_spec, width="stretch", key=f"d15_div_{dark_mode}_{n_orders}_{sel_exp_group}")
 
         # --- Prepare City & Store Drill-Down Data ---
         store_ord = (
@@ -1648,15 +1616,16 @@ elif active_tab == TAB_OPTIONS[1]:
                 )
                 .properties(height=275)
             )
-            st.altair_chart(style_altair(ch_nov, pal), use_container_width=True, key=f"ab_nov_{dark_mode}")
+            st.altair_chart(style_altair(ch_nov, pal), width="stretch", key=f"ab_nov_{dark_mode}")
             st.markdown(
-                f'<div class="note-inline"><b>Novelty decay:</b> Week 9\'s +36.57% spike faded at <b>{exp_out["weekly_novelty"]["lift_slope_pct_per_week"]:.2f}%/wk</b> (p={exp_out["weekly_novelty"]["lift_trend_p_value"]:.4f}) down to <b>-0.03% by Week 16 (p=0.994)</b>.</div>',
+                f'<div class="note-inline"><b>Novelty trend:</b> Lift faded from <b>+36.57%</b> (Wk 9) to <b>+7.47%</b> (Wk 15) and <b>-0.03%</b> (Wk 16, p=0.994; slope <b>{exp_out["weekly_novelty"]["lift_slope_pct_per_week"]:.2f}%/wk</b>, p={exp_out["weekly_novelty"]["lift_trend_p_value"]:.4f}). About zero in the final week; more weeks are needed to confirm.</div>',
                 unsafe_allow_html=True,
             )
 
     with c_e2:
         with st.container(border=True):
-            st.markdown('<div class="d15-chart-head" style="padding:0 0 0.4rem 0"><span class="d15-chart-title">Night full CM / user by city</span><span class="d15-chart-readout">Control BLR<b>+₹7.03</b></span></div>', unsafe_allow_html=True)
+            blr_cf_u = cf_city["Bengaluru"]["scaled_full_cm_per_user"]
+            st.markdown(f'<div class="d15-chart-head" style="padding:0 0 0.4rem 0"><span class="d15-chart-title">Night full CM / user by city (shared store cost)</span><span class="d15-chart-readout">BLR paid-only<b>{fmt_signed_inr(blr_cf_u, 2)}</b></span></div>', unsafe_allow_html=True)
             cs_rows = []
             for c in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]:
                 d = exp_out["city_subgroups"][c]["night_full_cm"]
@@ -1678,9 +1647,9 @@ elif active_tab == TAB_OPTIONS[1]:
                 tooltip=["City", "Group", alt.Tooltip("Full CM / User (₹):Q", format="+.2f")],
             ).add_params(hover_cs)
             zero_e = cs_base.mark_rule(color=pal["muted"], strokeDash=[3, 3]).encode(y="zero:Q")
-            st.altair_chart(style_altair((ch_cs + zero_e).properties(height=275), pal), use_container_width=True, key=f"ab_city_{dark_mode}")
+            st.altair_chart(style_altair((ch_cs + zero_e).properties(height=275), pal), width="stretch", key=f"ab_city_{dark_mode}")
             st.markdown(
-                '<div class="note-inline"><b>City split:</b> At the ₹25 delivery fee (control), <b>Bengaluru (+₹7.03/user)</b> and <b>Mumbai (+₹2.80/user)</b> stay profitable; free delivery turns all 4 cities negative.</div>',
+                f'<div class="note-inline"><b>Important caveat (shared store cost):</b> Bars allocate fixed store cost across both arms, so free-delivery volume lowers Control\'s share. Scaling each city\'s Control arm to 100% of users minus full city store cost (simple scale-up assuming unchanged behaviour and no cross-city order shifts): <b>Bengaluru {fmt_signed_inr(cf_city["Bengaluru"]["scaled_full_cm_inr"], 0)}</b> ({fmt_signed_inr(cf_city["Bengaluru"]["scaled_full_cm_per_user"], 2)}/user, {cf_city["Bengaluru"]["orders_per_store_night"]:.1f}/store-night), <b>Mumbai {fmt_signed_inr(cf_city["Mumbai"]["scaled_full_cm_inr"], 0)}</b> ({fmt_signed_inr(cf_city["Mumbai"]["scaled_full_cm_per_user"], 2)}/user, {cf_city["Mumbai"]["orders_per_store_night"]:.1f}/store-night — borderline), <b>Gurugram {fmt_signed_inr(cf_city["Gurugram"]["scaled_full_cm_inr"], 0)}</b> ({cf_city["Gurugram"]["orders_per_store_night"]:.1f}/store-night), <b>Hyderabad {fmt_signed_inr(cf_city["Hyderabad"]["scaled_full_cm_inr"], 0)}</b> ({cf_city["Hyderabad"]["orders_per_store_night"]:.1f}/store-night).</div>',
                 unsafe_allow_html=True,
             )
 
@@ -1789,26 +1758,27 @@ elif active_tab == TAB_OPTIONS[2]:
     st.markdown('<div class="sec-lbl">Step 3 · CFO Decision Memo &amp; AI Judgment Log (M6 &amp; M7)</div>', unsafe_allow_html=True)
     with st.expander("M6 · 1-Page Executive CFO Memo (Decision, 3 Proofs & Risks)", expanded=False):
         st.markdown(
-            "**Decision:** **Keep Night Owl open in Bengaluru & Mumbai at a ₹25 delivery fee (drop ₹0 free delivery immediately), and pause Gurugram & Hyderabad night operations** until store density exceeds the **37.1 orders/store-night** break-even threshold.\n\n"
+            f"**Decision:** **End the ₹0 night free-delivery waiver immediately**, **keep Bengaluru open at the ₹25 delivery fee**, treat **Mumbai as borderline** (keep only with a target **>37.1 orders/store-night** and a fixed review date), and **pause Gurugram & Hyderabad** night operations. "
+            f"Under a simple Control-only scale-up (all users at Control behaviour, full city store cost), **Bengaluru only** yields **{fmt_signed_inr(sc_blr['profit_8w_inr'], 0)} / 8w** ({fmt_inr_compact(sc_blr['swing_vs_actual_8w_inr'])} swing vs actual {fmt_inr_compact(scenarios['actual_all_cities_8w']['full_cm_inr'])}); **Bengaluru + Mumbai** yields **{fmt_signed_inr(sc_bm['profit_8w_inr'], 0)} / 8w** ({fmt_inr_compact(sc_bm['swing_vs_actual_8w_inr'])} swing). Assumes unchanged behaviour and no orders moving between cities.\n\n"
             "**3 Quantitative Proofs:**\n"
             "1. **Fixed store rent + free delivery create the loss:** Night variable margin is positive (**+₹48.71/order**), yet allocating **₹20.61 L** of fixed store-night rent (`₹2,300 × 896 store-nights`, `-₹70.23/order`) flips night Contribution Margin to **-₹21.52/order** (`-₹6.32 L` net loss over 8 weeks).\n"
-            "2. **City divergence is structural:** **Hyderabad (-₹52.14/order)** and **Gurugram (-₹50.65/order)** generate 84% of night losses at only **22.6–23.4 orders/store-night**, whereas **Bengaluru (-₹1.77/order at 45.0 orders/store-night)** and **Mumbai (-₹9.41/order at 40.1 orders/store-night)** already turn profitable in the paid Control arm (**+₹7.03** and **+₹2.80 CM/user**).\n"
-            "3. **Free delivery burns margin without building habit:** Waiving the ₹25 fee generated a **+14.85% lift** overall, but the lift decayed from **+34.03% (Wk 9)** to **-0.03% (Wk 16)**, deepened losses by **-₹22.25/user**, and produced zero daytime halo (**DiD = -0.0530 orders/user, p = 0.0889**).\n\n"
-            "**Risks & Mitigations:** Customer churn upon sunsetting free delivery (mitigate with targeted `NIGHT15` / ₹399+ MOV basket threshold); lower night coverage if Gurugram/Hyderabad pause (consolidate to 1–2 hub stores instead of all 4); and refund leakage (`2.72%` night vs `1.81%` day, adding up to `-₹10.02/order` worst-case exposure)."
+            f"2. **City divergence under Control-only scale-up (no cross-arm cost dilution):** **Gurugram ({fmt_signed_inr(cf_city['Gurugram']['scaled_full_cm_inr'], 0)}, {cf_city['Gurugram']['orders_per_store_night']:.1f}/store-night)** and **Hyderabad ({fmt_signed_inr(cf_city['Hyderabad']['scaled_full_cm_inr'], 0)}, {cf_city['Hyderabad']['orders_per_store_night']:.1f}/store-night)** sit well below the ~37.1 orders/store-night break-even. **Bengaluru ({fmt_signed_inr(cf_city['Bengaluru']['scaled_full_cm_inr'], 0)}, {cf_city['Bengaluru']['orders_per_store_night']:.1f}/store-night)** clears break-even cleanly, while **Mumbai ({fmt_signed_inr(cf_city['Mumbai']['scaled_full_cm_inr'], 0)}, {cf_city['Mumbai']['orders_per_store_night']:.1f}/store-night)** is borderline.\n"
+            "3. **Free delivery burns margin without building habit:** Waiving the ₹25 fee generated a **+14.85% lift** overall, but weekly lift faded from **+36.57% (Wk 9)** to **+7.47% (Wk 15)** and **-0.03% (Wk 16)** (about zero in the final week; more weeks are needed to confirm), deepened night losses by **-₹19.17/user** (`-₹14.16/user` total post-launch CM), and produced zero daytime halo (**DiD = -0.0530 orders/user, p = 0.0889**).\n\n"
+            "**Risks & Mitigations:** Customer churn upon sunsetting free delivery (mitigate with a **₹599+ basket threshold** for free night delivery instead of blanket waivers, and sunset `NIGHT15` — ₹59.82 avg discount eroding ₹13.16 margin/order); Mumbai slipping below break-even (set >37.1 orders/store-night target with a 4-week review date); lower night coverage if Gurugram/Hyderabad pause (consolidate to 1–2 hub stores instead of all 4); and refund leakage (`2.72%` night vs `1.81%` day, pushing true night CM ~₹2.84–₹12.92/order lower — `-₹24.36` at 22% margin drag to `-₹34.44/order` at 100% absorption)."
         )
 
     with st.expander("M7 · AI Judgment (Where AI Helped, Verification & Caught Mistake)", expanded=False):
         st.markdown(
-            "- **Where AI Helped:** Accelerated cross-table SQLite reconciliation (`orders` + `store_nights` + `experiment_assignment`), parametric Bootstrap & Welch tests, chart templating, and the deterministic NL-to-SQL query router.\n"
+            "- **Where AI Helped:** Accelerated cross-table SQLite reconciliation (`orders` + `store_nights` + `experiment_assignment`), parametric Bootstrap & Welch tests, chart templating, and reproducible reporting.\n"
             "- **How Every Metric Was Checked:** All 12 KPIs were independently cross-verified across both Pandas (`src/verify_12_questions.py`) and read-only SQLite (`sql/12_questions.sql`), asserting exact balance against `340,249` raw rows and `896` post-launch store-nights.\n"
             "- **Real AI Mistake Caught:** Initial naive timestamp parsing treated `legacy_pos` UTC strings (`'Z'`) as IST and didn't link `-R` negative refund rows (`+6h` offset) back to parent orders—creating **3,438 phantom pre-launch night orders** and misclassifying `1,357` night refunds into daytime windows before explicit `+05:30` IST normalization and ID normalization were enforced."
         )
 
 # ==============================================================================
-# TAB 4: BONUS & ASK DATA (+30 PTS)
+# TAB 4: BONUS (+30 PTS)
 # ==============================================================================
 else:
-    st.markdown('<div class="sec-lbl">Step 1 · Daytime Halo Check &amp; 4-Week Night Forecast</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sec-lbl">Daytime Halo Check &amp; 4-Week Night Forecast</div>', unsafe_allow_html=True)
     b_left, b_right = st.columns(2)
 
     with b_left:
@@ -1844,7 +1814,7 @@ else:
                 .add_params(hover_h)
                 .properties(height=275)
             )
-            st.altair_chart(style_altair(ch_halo, pal), use_container_width=True, key=f"bonus_halo_{dark_mode}")
+            st.altair_chart(style_altair(ch_halo, pal), width="stretch", key=f"bonus_halo_{dark_mode}")
             st.markdown(
                 f'<div class="note-inline"><b>Takeaway:</b> DiD = <b>{halo["did_day_orders_diff"]:+.4f} orders/user (p={halo["did_day_orders_p_value"]:.4f})</b>. Night adopters dipped (-0.015) while non-night users grew (+0.038): zero daytime habit halo.</div>',
                 unsafe_allow_html=True,
@@ -1900,7 +1870,7 @@ else:
                 .mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=55, color=pal["pos"], filled=True), strokeWidth=2.4, strokeDash=[5, 4], color=pal["pos"])
                 .encode(x=alt.X("week_num:O"), y="Orders:Q", tooltip=["week_num", alt.Tooltip("Orders:Q", format=",.0f")])
             )
-            st.altair_chart(style_altair((band_fc + line_hist + line_fut).properties(height=275), pal), use_container_width=True, key=f"bonus_fc_{dark_mode}")
+            st.altair_chart(style_altair((band_fc + line_hist + line_fut).properties(height=275), pal), width="stretch", key=f"bonus_fc_{dark_mode}")
             st.markdown(
                 f'<div class="note-inline"><b>Takeaway:</b> Best model (<i>14d Level + Day-of-Week</i>, <b>{fc_meta["backtest_14d"][fc_meta["selected_model"]]["mape_pct"]:.2f}%</b> 14d MAPE) forecasts <b>{fc_meta["total_4w_forecast_orders"]:,.0f}</b> night orders over Weeks 17–20 (~3,552/wk).</div>',
                 unsafe_allow_html=True,
@@ -1938,67 +1908,3 @@ else:
                 formats={"MAE": "{:.2f}", "RMSE": "{:.2f}", "MAPE %": "{:.2f}%"},
                 right_align_cols=["MAE", "RMSE", "MAPE %"],
             )
-
-    st.markdown('<div class="sec-lbl">Step 2 · Ask the Data (Live SQLite Query Assistant)</div>', unsafe_allow_html=True)
-    if "chat_history" not in st.session_state:
-        st.session_state.chat_history = []
-
-    p_cols = st.columns(3)
-    clicked = None
-    for idx, q_text in enumerate(STARTER_QUESTIONS):
-        if p_cols[idx % 3].button(q_text, key=f"qbtn_{idx}", use_container_width=True):
-            clicked = q_text
-
-    user_q = st.chat_input("Ask a question (e.g. 'Which city had the highest refund rate at night?') or write a SELECT SQL query...")
-    active_q = clicked or user_q
-
-    if active_q:
-        conn = get_sqlite_conn()
-        res = generate_sql_and_answer(active_q, conn)
-        st.session_state.chat_history.append({"question": active_q, "result": res})
-
-    for c_idx, item in enumerate(st.session_state.chat_history):
-        with st.chat_message("user"):
-            st.write(item["question"])
-        with st.chat_message("assistant"):
-            res = item["result"]
-            if "error" in res:
-                st.error(res["error"])
-            else:
-                st.markdown(res["summary"])
-                with st.expander("Executed SQL"):
-                    st.code(res["sql"], language="sql")
-                df_ans = res["df"]
-                fm, rc, mc = sql_df_formats(df_ans)
-                render_d15_table(df_ans, pal, formats=fm, right_align_cols=rc, margin_cols=mc)
-                if res.get("chart") and len(df_ans) > 1:
-                    xc, yc, ctype = res["chart"]
-                    if xc in df_ans.columns and yc in df_ans.columns:
-                        if ctype == "line":
-                            ch_q = alt.Chart(df_ans).mark_line(interpolate="monotone", point=alt.OverlayMarkDef(size=55, color=pal["neutral"], filled=True), strokeWidth=2.4, color=pal["neutral"]).encode(
-                                x=alt.X(f"{xc}:O", axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-                                y=f"{yc}:Q",
-                                tooltip=list(df_ans.columns),
-                            )
-                        else:
-                            sort_dir = "ascending" if res.get("chart_sort") == "asc" else "descending"
-                            sort_arg = alt.EncodingSortField(field=yc, order=sort_dir) if xc in ("city", "store_id", "promo_code", "component") else None
-                            if "experiment_group" in df_ans.columns and xc != "experiment_group":
-                                ch_q = alt.Chart(df_ans).mark_bar(cornerRadius=3).encode(
-                                    x=alt.X(f"{xc}:N", sort=sort_arg, axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-                                    y=f"{yc}:Q",
-                                    xOffset="experiment_group:N",
-                                    color=alt.Color(
-                                        "experiment_group:N",
-                                        scale=alt.Scale(domain=["control", "free_delivery"], range=[pal["neutral"], pal["neg"]]),
-                                        legend=alt.Legend(orient="bottom", title=None),
-                                    ),
-                                    tooltip=list(df_ans.columns),
-                                )
-                            else:
-                                ch_q = alt.Chart(df_ans).mark_bar(color=pal["neutral"], cornerRadius=3).encode(
-                                    x=alt.X(f"{xc}:N", sort=sort_arg, axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-                                    y=f"{yc}:Q",
-                                    tooltip=list(df_ans.columns),
-                                )
-                        st.altair_chart(style_altair(ch_q.properties(height=215), pal), use_container_width=True, key=f"chat_ch_{dark_mode}_{c_idx}")

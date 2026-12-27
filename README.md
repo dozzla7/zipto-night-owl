@@ -1,6 +1,6 @@
 # Zippto Night Owl: Profitability & Experiment Readout
 
-> **Executive Verdict:** Late-night delivery (`00:00–04:00 IST`) currently loses **-₹21.52/order (-₹6,31,513 over 8 weeks)**, yet variable unit economics are **margin-positive (+₹48.71/order)**. Ending the ₹0 night free-delivery waiver (whose +14.85% lift decayed to -0.03% by Week 8 with zero daytime halo) and keeping Bengaluru & Mumbai open at the standard ₹25 fee while pausing/hubbing Gurugram & Hyderabad turns Night Owl profitable (**+₹71,060 / 8w**, a **+₹7.03L swing**).
+> **Executive Verdict:** Late-night delivery (`00:00–04:00 IST`) currently loses **-₹21.52/order (-₹6,31,513 over 8 weeks)**, yet variable unit economics are **margin-positive (+₹48.71/order)**. Ending the ₹0 night free-delivery waiver (whose +14.85% overall lift faded from +36.57% in Week 9 to +7.47% in Week 15 and -0.03% in Week 16 — about zero in the final week; more weeks are needed to confirm — with zero daytime halo) and modeling all users at Control behaviour with full city night store cost (simple scale-up assuming unchanged behaviour and no orders moving between cities): **keep Bengaluru** (**+₹75,430 / 8w**, **+₹7.07L swing** vs current mix; **42.6 orders/store-night**), treat **Mumbai as borderline** (**-₹6,086 / 8w**; **36.7 orders/store-night** vs ~37.1 break-even — keep only with a target above 37.1 and a review date; **Bengaluru + Mumbai combined = +₹69,344 / 8w**, **+₹7.01L swing**), and **pause Gurugram (-₹2,26,502) & Hyderabad (-₹2,10,871)**.
 
 ---
 
@@ -32,19 +32,18 @@
 
 ## Repository Structure
 ```text
-├── app.py                              # Multi-tab Streamlit dashboard + Ask-the-Data SQL chat
+├── app.py                              # Multi-tab Streamlit dashboard (Overview, Experiment, Audit & 12 Qs, Bonus)
 ├── requirements.txt
 ├── sql/
 │   └── 12_questions.sql                # Reproducible SQL queries for Q1–Q12
 ├── src/
 │   ├── clean_data.py                   # M1 cleaning & reconciliation pipeline -> data/processed/
 │   ├── verify_12_questions.py          # M2 unit economics & SQLite verification of Q1–Q12
-│   ├── experiment_analysis.py          # M4 randomization/SRM, ITT effects, novelty & city subgroups
+│   ├── experiment_analysis.py          # M4 randomization/SRM, ITT effects, novelty, city subgroups & control-only scenarios
 │   ├── bonus_analyses.py               # CUPED check, daytime halo DiD, 4-week demand forecast
-│   ├── nl_sql_chat.py                  # Safe read-only NL-to-SQL engine for Bonus Chat
 │   ├── generate_charts_and_report.py   # Generates report figures & HTML for PDF export
-│   └── test_app.py                     # Automated SQL chat & Streamlit AppTest verification
-├── data/processed/                     # Clean Parquet artifacts & JSON summaries
+│   └── test_app.py                     # Automated Streamlit AppTest verification
+├── data/processed/                     # Clean Parquet artifacts, scenarios.json & JSON summaries
 └── reports/
     ├── Zippto_Night_Owl_Report.pdf     # Complete report (CFO Memo + M1–M4 + M7 + Bonus)
     └── Zippto_CFO_Memo_1Page.pdf       # Standalone 1-page CFO Memo

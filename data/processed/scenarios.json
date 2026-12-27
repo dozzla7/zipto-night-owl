@@ -1,0 +1,120 @@
+{
+  "methodology_note": "Simple scale-up of each city's control arm to 100% of users (all_users / control_users) minus full city night store cost; assumes unchanged behaviour and no orders moving between cities.",
+  "actual_all_cities_8w": {
+    "orders": 29343,
+    "full_cm_inr": -631513.4295999999,
+    "store_cost_inr": 2060800.0
+  },
+  "overall_control_var_cm_per_order": 61.985281492383535,
+  "overall_breakeven_orders_per_store_night": 37.10558288394017,
+  "by_city": {
+    "Bengaluru": {
+      "n_all_users": 14374,
+      "n_control_users": 7119,
+      "scale_factor": 2.0191038067144262,
+      "control_orders": 4731.0,
+      "control_var_cm": 292520.9698000001,
+      "scaled_orders": 9552.380109565951,
+      "store_nights": 224,
+      "store_cost_inr": 515200.0,
+      "orders_per_store_night": 42.64455406056228,
+      "control_var_cm_per_order": 61.83068480236738,
+      "breakeven_orders_per_store_night": 37.1983588302735,
+      "scaled_var_cm_inr": 590630.2036669758,
+      "scaled_full_cm_inr": 75430.20366697584,
+      "scaled_full_cm_per_user": 5.247683572212038,
+      "scaled_full_cm_per_order": 7.89648263592845,
+      "recommendation": "Keep Open \u00b7 Charge \u20b925 Fee"
+    },
+    "Mumbai": {
+      "n_all_users": 12641,
+      "n_control_users": 6254,
+      "scale_factor": 2.0212663895107132,
+      "control_orders": 4067.0,
+      "control_var_cm": 251878.85020000002,
+      "scaled_orders": 8220.49040614007,
+      "store_nights": 224,
+      "store_cost_inr": 515200.0,
+      "orders_per_store_night": 36.69861788455388,
+      "control_var_cm_per_order": 61.932345758544386,
+      "breakeven_orders_per_store_night": 37.13729831850725,
+      "scaled_var_cm_inr": 509114.2541378638,
+      "scaled_full_cm_inr": -6085.7458621361875,
+      "scaled_full_cm_per_user": -0.481429148179431,
+      "scaled_full_cm_per_order": -0.7403142101583874,
+      "recommendation": "Borderline \u00b7 Review Date / Target >37.1"
+    },
+    "Gurugram": {
+      "n_all_users": 7527,
+      "n_control_users": 3798,
+      "scale_factor": 1.981832543443918,
+      "control_orders": 2385.0,
+      "control_var_cm": 145672.10820000002,
+      "scaled_orders": 4726.6706161137445,
+      "store_nights": 224,
+      "store_cost_inr": 515200.0,
+      "orders_per_store_night": 21.101208107650645,
+      "control_var_cm_per_order": 61.0784520754717,
+      "breakeven_orders_per_store_night": 37.65648803866216,
+      "scaled_var_cm_inr": 288697.72470284364,
+      "scaled_full_cm_inr": -226502.27529715636,
+      "scaled_full_cm_per_user": -30.091972272772203,
+      "scaled_full_cm_per_order": -47.92004641173535,
+      "recommendation": "Pause Night"
+    },
+    "Hyderabad": {
+      "n_all_users": 7458,
+      "n_control_users": 3731,
+      "scale_factor": 1.9989279013669257,
+      "control_orders": 2406.0,
+      "control_var_cm": 152246.062,
+      "scaled_orders": 4809.420530688823,
+      "store_nights": 224,
+      "store_cost_inr": 515200.0,
+      "orders_per_store_night": 21.470627369146534,
+      "control_var_cm_per_order": 63.277665004156276,
+      "breakeven_orders_per_store_night": 36.34773817663671,
+      "scaled_var_cm_inr": 304328.9012050389,
+      "scaled_full_cm_inr": -210871.09879496112,
+      "scaled_full_cm_per_user": -28.27448361423453,
+      "scaled_full_cm_per_order": -43.845427416753544,
+      "recommendation": "Pause Night"
+    }
+  },
+  "scenarios": {
+    "bengaluru_only": {
+      "cities": [
+        "Bengaluru"
+      ],
+      "projected_orders_8w": 9552.380109565951,
+      "profit_8w_inr": 75430.20366697584,
+      "swing_vs_actual_8w_inr": 706943.6332669758,
+      "annualized_profit_inr": 490296.32383534295,
+      "annualized_swing_inr": 4595133.616235343
+    },
+    "bengaluru_and_mumbai": {
+      "cities": [
+        "Bengaluru",
+        "Mumbai"
+      ],
+      "projected_orders_8w": 17772.87051570602,
+      "profit_8w_inr": 69344.45780483965,
+      "swing_vs_actual_8w_inr": 700857.8874048395,
+      "annualized_profit_inr": 450738.9757314577,
+      "annualized_swing_inr": 4555576.268131457
+    },
+    "all_four_cities_paid_only": {
+      "cities": [
+        "Bengaluru",
+        "Mumbai",
+        "Gurugram",
+        "Hyderabad"
+      ],
+      "projected_orders_8w": 27308.96166250859,
+      "profit_8w_inr": -368028.9162872778,
+      "swing_vs_actual_8w_inr": 263484.5133127221,
+      "annualized_profit_inr": -2392187.955867306,
+      "annualized_swing_inr": 1712649.3365326936
+    }
+  }
+}
